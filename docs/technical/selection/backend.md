@@ -1,8 +1,6 @@
 # Back-end technology selection
 
-This document compares the frameworks we considered for the AREA server, and explains why we chose NestJS. It is one of the three technology selection documents of the Plan milestone, with [persistence](./persistence.md) and [front-end](./frontend.md).
-
-It relies on public sources: the official documentation of each project for features and security, and published benchmarks for performance. How we read them is described once in the [summary](./README.md#reading-the-sources).
+We compared four ways to build the AREA server: NestJS, Fastify, FastAPI and Go's standard library. We chose NestJS.
 
 > **Choice:** NestJS 12, with TypeScript. **Runner-up:** Fastify 5. See [Decision](#decision).
 
@@ -16,96 +14,98 @@ It relies on public sources: the official documentation of each project for feat
 - [Community](#community)
 - [Trade-offs](#trade-offs)
 - [Decision](#decision)
-- [Consequences for the back-end](#consequences-for-the-back-end)
-- [Practical evidence](#practical-evidence)
+- [NestJS in AREA](#nestjs-in-area)
+- [Proofs of concept](#proofs-of-concept)
 - [Sources](#sources)
 
 ---
 
 ## Candidates
 
-| Candidate       | Language   | What it is                                                                   | Why we considered it                                       |
-| --------------- | ---------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| NestJS 12       | TypeScript | A framework with modules and dependency injection, on top of an HTTP adapter | A structure the framework enforces for the whole team      |
-| Fastify 5       | TypeScript | A lightweight web framework built around route schemas                       | Fast and simple, with a documented Better Auth integration |
-| FastAPI         | Python     | A web framework built on type hints and Pydantic                             | OpenAPI and validation built in                            |
-| Go (`net/http`) | Go         | The HTTP server of Go's standard library, without a framework                | Small, fast binaries with few dependencies                 |
+| Candidate       | Language   | What it is                                                                                              |
+| --------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| NestJS 12       | TypeScript | A framework with modules and dependency injection, on top of an HTTP adapter (Express, Fastify or Node) |
+| Fastify 5       | TypeScript | A lightweight web framework built around route schemas and plugins                                      |
+| FastAPI         | Python     | A web framework built on type hints and Pydantic                                                        |
+| Go (`net/http`) | Go         | The HTTP server of Go's standard library, without a framework                                           |
 
-We left full-stack frameworks out from the start: the subject strongly discourages them, because they blur the boundary between the clients and the server.
+We didn't look at full-stack frameworks such as Next.js: we want the server and the clients to stay separate.
 
 ---
 
 ## Criteria
 
-From the [subject requirements](./README.md#what-the-subject-asks-for), these are the ones that weigh on the server, from most to least important:
+From most to least important:
 
 | Criterion       | Why it matters for AREA                                                                                   |
 | --------------- | --------------------------------------------------------------------------------------------------------- |
 | API contract    | The OpenAPI description must be browsable, and a test must fail when it no longer matches the server.     |
 | Security        | Every input comes from a client or a third-party hook. Login, sessions and delegated tokens must be safe. |
 | Authentication  | Local login, OIDC login, and OAuth2 connections to services, with tokens stored safely.                   |
-| Structure       | Several members add services, actions and reactions in parallel, and each one should follow one pattern.  |
+| Structure       | Several of us add services, actions and reactions in parallel, and they should all follow one pattern.    |
 | Background work | Hooks run unattended, so the engine must keep working outside HTTP requests.                              |
 | One language    | Sharing types and validation with the web and mobile clients saves work and mistakes.                     |
 | Community       | Help, libraries and examples are easier to find for widely used tools.                                    |
-| Performance     | Lowest weight: AREA spends most of its time waiting on third-party APIs with rate limits.                 |
+| Performance     | AREA spends most of its time waiting on third-party APIs with rate limits.                                |
 
 ---
 
 ## Features
 
-| Feature             | NestJS                                                     | Fastify                                    | FastAPI                           | Go (`net/http`)                  |
-| ------------------- | ---------------------------------------------------------- | ------------------------------------------ | --------------------------------- | -------------------------------- |
-| OpenAPI             | Generated by `@nestjs/swagger` from decorators in the code | Generated by the `@fastify/swagger` plugin | Built in, from type hints         | Not built in; third-party tools  |
-| Input validation    | `ValidationPipe` with `class-validator` DTOs               | JSON Schema on each route                  | Pydantic models                   | By hand or with a library        |
-| Structure           | Modules, "the recommended way to organize your components" | None imposed (plugins)                     | None imposed (routers)            | None imposed (packages)          |
-| Worker outside HTTP | Standalone application reusing the same modules            | A separate process, wired by hand          | A separate process, wired by hand | A separate binary, wired by hand |
-| Better Auth         | Community integration, `@thallesp/nestjs-better-auth`      | Integration documented by Better Auth      | Not available (TypeScript only)   | Not available (TypeScript only)  |
-| Shared with clients | TypeScript                                                 | TypeScript                                 | No (Python)                       | No (Go)                          |
+| Feature             | NestJS                                                            | Fastify                                    | FastAPI                           | Go (`net/http`)                  |
+| ------------------- | ----------------------------------------------------------------- | ------------------------------------------ | --------------------------------- | -------------------------------- |
+| OpenAPI             | Generated by `@nestjs/swagger` from controllers and DTOs          | Generated by the `@fastify/swagger` plugin | Built in, from type hints         | Not built in; third-party tools  |
+| Input validation    | `ValidationPipe` with `class-validator` DTOs                      | JSON Schema on each route                  | Pydantic models                   | By hand or with a library        |
+| Structure           | Modules and dependency injection, imposed by the framework        | None imposed (plugins)                     | None imposed (routers)            | None imposed (packages)          |
+| Custom conventions  | `DiscoveryService` finds providers tagged with our own decorators | By hand                                    | By hand                           | By hand                          |
+| Worker outside HTTP | Standalone application reusing the same modules                   | A separate process, wired by hand          | A separate process, wired by hand | A separate binary, wired by hand |
+| Better Auth         | Community integration, `@thallesp/nestjs-better-auth`             | Integration documented by Better Auth      | Not available (TypeScript only)   | Not available (TypeScript only)  |
+| Shared with clients | TypeScript                                                        | TypeScript                                 | No (Python)                       | No (Go)                          |
 
-- **NestJS adapters.** NestJS runs on an HTTP adapter: Express, Fastify, or, since 12.3, a Node adapter that its documentation now recommends. Some Express-based recipes don't work on Fastify, and middleware behaves differently there ("Middleware runs before Fastify parses the request body").
-- **Better Auth.** Better Auth is "a framework-agnostic, universal authentication and authorization framework for TypeScript", which rules it out for FastAPI and Go. Its NestJS integration is "community maintained", and "currently the library has beta support for Fastify". It requires Nest's own body parser to be disabled (`bodyParser: false`).
+NestJS runs on an HTTP adapter: Express, Fastify, or, since 12.3, a Node adapter that its documentation now recommends. Some Express-based recipes don't work on the Fastify adapter, and middleware runs before Fastify parses the request body.
+
+Better Auth only exists for TypeScript, which rules it out for FastAPI and Go. Its NestJS integration is maintained by the community, has beta support for the Fastify adapter, and needs Nest's own body parser turned off (see [NestJS in AREA](#better-auth)).
 
 ---
 
 ## Security
 
-| Protection                  | NestJS                                                                                 | Fastify                                      | FastAPI                | Go (`net/http`)    |
-| --------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------- | ------------------ |
-| Unknown input fields        | `whitelist` strips them, `forbidNonWhitelisted` rejects the request                    | Defined by each route's schema               | Defined by each model  | By hand            |
-| Security headers            | Built in: `app.useSecurityHeaders()` (12.1 and later)                                  | Official plugin (`@fastify/helmet`)          | Third-party middleware | By hand            |
-| CSRF protection             | Built in: `app.enableCsrfProtection()` (12.1 and later)                                | Official plugin (`@fastify/csrf-protection`) | Third-party middleware | By hand            |
-| Rate limiting               | `@nestjs/throttler`                                                                    | Official plugin (`@fastify/rate-limit`)      | Third-party library    | By hand or library |
-| CORS                        | `enableCors()`                                                                         | Official plugin (`@fastify/cors`)            | Built-in middleware    | By hand            |
-| Routes protected by default | Yes with the Better Auth integration: a global guard, opt out with `@AllowAnonymous()` | No, per route                                | No, per route          | No, per route      |
+| Protection                  | NestJS                                                                  | Fastify                                      | FastAPI                | Go (`net/http`)    |
+| --------------------------- | ----------------------------------------------------------------------- | -------------------------------------------- | ---------------------- | ------------------ |
+| Unknown input fields        | `whitelist` strips them, `forbidNonWhitelisted` rejects the request     | Defined by each route's schema               | Defined by each model  | By hand            |
+| Security headers            | Built in: `app.useSecurityHeaders()` (12.1 and later)                   | Official plugin (`@fastify/helmet`)          | Third-party middleware | By hand            |
+| CSRF protection             | Built in: `app.enableCsrfProtection()` (12.1 and later)                 | Official plugin (`@fastify/csrf-protection`) | Third-party middleware | By hand            |
+| Rate limiting               | `@nestjs/throttler`                                                     | Official plugin (`@fastify/rate-limit`)      | Third-party library    | By hand or library |
+| CORS                        | `enableCors()`                                                          | Official plugin (`@fastify/cors`)            | Built-in middleware    | By hand            |
+| Routes protected by default | Yes, with the Better Auth integration: opt out with `@AllowAnonymous()` | No, per route                                | No, per route          | No, per route      |
 
-Points that apply whichever framework we use:
-
-- **OAuth tokens.** Better Auth's `encryptOAuthTokens` option is `false` by default, so provider tokens are stored as they are unless we turn it on.
-- **The browsable API description.** The NestJS documentation advises to "register `setup()` only outside production", because Swagger UI exposes every route. We have to decide how the delivered stack shows it (see [practical evidence](#practical-evidence)).
-- **Dependencies.** There is no code to audit yet. Dependency audits will run on every merge request once the skeleton exists. _(planned)_
+Whatever the framework, Better Auth stores OAuth tokens in clear unless `account.encryptOAuthTokens` is on (it is off by default), so we turn it on. The NestJS documentation also advises against serving Swagger UI in production, since it lists every route. We still have to decide how the delivered stack shows the API description.
 
 ---
 
 ## Performance
 
-### Published figures
+### The Benchmarker
 
-Fastify publishes a benchmark of Node.js frameworks on its website, updated on November 14, 2026, on a single Node.js instance:
+[The Benchmarker](https://github.com/the-benchmarker/web-frameworks) runs hundreds of frameworks in Docker on the same machine (AMD Ryzen 7 5700U, 16 threads, 32 GB of RAM), with the same three routes: `GET /`, `GET /user/:id` and `POST /user`. Each route is loaded for 15 seconds with `zrk`, and every server uses all the cores (Node.js through its cluster module). Results from 2026-11-24, on Node.js 26, Python 3.14 and Go 1.27:
 
-| Framework      | `GET /` (req/s) | `POST /` with JSON (req/s) |
-| -------------- | --------------- | -------------------------- |
-| Fastify 5.12.8 | 78,696          | 47,248                     |
-| Express 5.3.0  | 53,785          | 27,924                     |
+| Framework                     | Requests/s, 64 connections | Requests/s, 512 connections | p99 latency, 64 connections |
+| ----------------------------- | -------------------------- | --------------------------- | --------------------------- |
+| Go `net/http`                 | 76,599                     | 71,959                      | 2.83 ms                     |
+| Fastify 5.12                  | 69,414                     | 66,152                      | 1.90 ms                     |
+| NestJS 12.6 (Fastify adapter) | 53,264                     | 51,223                      | 2.39 ms                     |
+| Express 5.3                   | 51,706                     | 50,346                      | 2.53 ms                     |
+| NestJS 12.6 (Express adapter) | 35,522                     | 34,085                      | 3.57 ms                     |
+| FastAPI 0.165                 | 17,685                     | 17,080                      | 6.01 ms                     |
 
-The NestJS documentation compares its own adapters, measured with `wrk` and 100 connections on Node.js 24: the Node adapter handles "about 50% more requests per second" than the Express adapter, and "about 5% more" than the Fastify adapter.
+NestJS on Fastify keeps about three quarters of plain Fastify's throughput, and is 1.5 times faster than NestJS on Express. FastAPI handles about a third of NestJS on Fastify. Go is the fastest, but only 10% ahead of Fastify.
 
-### Reading the figures
+### Other figures
 
-- **The two sources agree on the order.** A Fastify-based stack serves about 1.5 times more requests than an Express-based one, inside NestJS or outside it.
-- **Limits.** Fastify runs its own benchmark, calls its figures "illustrative", and doesn't publish its hardware. Both sources measure an almost empty route: no database, no third-party call.
-- **What's missing.** We found no recent public comparison of NestJS against plain Fastify, and no recent neutral figure for FastAPI or Go (see [sources we left out](./README.md#sources-we-left-out)).
-- **Why it doesn't decide.** The slowest figure above is still tens of thousands of requests per second on one process. AREA serves a few users, and its hooks wait on rate-limited third-party APIs, so performance didn't separate the candidates.
+- Fastify's own benchmark (single process, November 2026) gives the same order: 78,696 requests/s for Fastify 5.12.8 and 53,785 for Express 5.3.0 on `GET /`.
+- The NestJS documentation measured its adapters with `wrk` on Node.js 24: the new Node adapter handles about 50% more requests per second than the Express adapter, and about 5% more than the Fastify adapter. The Benchmarker doesn't test it yet.
+
+These tests use routes that do almost nothing: no database, no third-party call. They give an order between frameworks, not what our server will handle. Even the slowest result is thousands of requests per second on a laptop CPU, far beyond what a few users and their hooks will send, so performance didn't decide.
 
 ---
 
@@ -126,12 +126,12 @@ Stack Overflow Developer Survey 2026, web frameworks, all respondents (10,281 an
 
 ## Trade-offs
 
-| Option  | Strengths                                                                                               | Weaknesses                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| NestJS  | Structure enforced by modules; OpenAPI from the code; security features built in; worker reuses modules | More code (decorators, modules); Better Auth only through a community integration         |
-| Fastify | Simple and fast; Better Auth integration documented; official security plugins                          | No structure: we would design and enforce our own conventions; lowest usage in the survey |
-| FastAPI | OpenAPI and validation built in; highest usage and admired score in the survey                          | Second language in the repository; no Better Auth; no types shared with the clients       |
-| Go      | Small binaries, standard library only                                                                   | Second language; validation and OpenAPI by hand; no Better Auth                           |
+| Option  | Strengths                                                                                              | Weaknesses                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| NestJS  | Structure imposed by modules; OpenAPI from the code; security features built in; worker reuses modules | About a quarter slower than Fastify; more boilerplate; Better Auth only through a community integration |
+| Fastify | Fast and simple; Better Auth integration documented; official security plugins                         | No structure: we would design and enforce our own conventions                                           |
+| FastAPI | OpenAPI and validation built in; most used and most admired of the four                                | Second language; no Better Auth; slowest of the four                                                    |
+| Go      | Fastest; small binaries, standard library only                                                         | Second language; validation and OpenAPI by hand; no Better Auth                                         |
 
 ---
 
@@ -139,34 +139,33 @@ Stack Overflow Developer Survey 2026, web frameworks, all respondents (10,281 an
 
 **We use NestJS 12, with TypeScript.**
 
-- **Structure:** modules give every connector and feature the same shape. With several members adding services in parallel, a structure the framework enforces is worth more than one we would have to design and police ourselves.
-- **API contract:** `@nestjs/swagger` generates the OpenAPI description from the controllers and DTOs we write anyway, which is what the contract test compares against.
-- **Security:** input validation with unknown-field stripping, security headers, CSRF protection, CORS and rate limiting are documented parts of the framework, not plugins to choose and keep up to date.
-- **Background work:** the worker runs as a standalone NestJS application that reuses the same modules, without an HTTP server.
-- **One language** across the server, the web client and the mobile client.
-- **Cost:** NestJS is more verbose than Fastify, and Better Auth only has a community integration for it. We check that integration before relying on it (see [practical evidence](#practical-evidence)).
+Several of us will add services at the same time. With NestJS, every connector is a module with the same shape, and the framework enforces it. With Fastify, we would have to write those conventions ourselves and check them in every review.
 
-Fastify was the runner-up: simpler, with a documented Better Auth integration, but with no architecture of its own. FastAPI and Go would add a second language and lose Better Auth. Performance played no part in the choice.
+NestJS also covers our main criteria out of the box. It generates the OpenAPI description from the controllers and DTOs we write anyway, which is what the contract test compares against. Validation, security headers, CSRF, CORS and rate limiting are part of the framework. The worker can start as a standalone Nest application that reuses the same modules. And the whole project stays in TypeScript, with Better Auth for login.
+
+It costs us about a quarter of Fastify's throughput, which doesn't matter at our scale, and more boilerplate. The Better Auth integration is a community project, so we test it before relying on it (see [proofs of concept](#proofs-of-concept)). If it doesn't hold up, we write the login routes ourselves with `openid-client` and keep NestJS.
+
+Fastify was the runner-up: simpler and faster, but with no architecture of its own. FastAPI and Go would add a second language and lose Better Auth.
 
 ---
 
-## Consequences for the back-end
+## NestJS in AREA
 
-### Layout _(planned)_
+_(planned)_ This is how we intend to use NestJS. The code below follows the official documentation of each library; it will move to `HOWTOCONTRIBUTE.md` once the skeleton exists.
 
-One member sets up the skeleton and a reference connector before the others add services. The conventions will go into `HOWTOCONTRIBUTE.md`.
+### Layout
 
 ```text
 src/
-  services/{github,discord,...}/       one Nest module per connector
+  services/{github,discord,...}/       one Nest module per service
   modules/{workflows,accounts,runs}/   feature modules: controllers, providers, DTOs
   engine/                              hooks, queue, worker
   auth/                                Better Auth integration
 ```
 
-### Connectors _(planned)_
+### Services
 
-Every connector implements the same interface, and their registry feeds the service discovery endpoint:
+Every service implements the same interface:
 
 ```ts
 interface Service {
@@ -177,43 +176,152 @@ interface Service {
 }
 ```
 
-### Authentication
+NestJS lets us add our own conventions on top of its modules. We tag each service with a decorator, and a registry finds them all at startup with `DiscoveryService`. Adding a service never touches the engine or the discovery endpoint:
 
-The subject separates who the user is (local or OIDC login) from what we may do on their behalf (OAuth2 connections to services), and so do we:
+```ts
+// src/services/area-service.decorator.ts
+import { DiscoveryService } from '@nestjs/core';
+
+export const AreaService = DiscoveryService.createDecorator();
+```
+
+```ts
+// src/services/github/github.service.ts
+@AreaService('github')
+@Injectable()
+export class GithubService implements Service {
+  id = 'github';
+  auth = githubOAuth;
+  actions = [issueOpened, pushReceived];
+  reactions = [createIssue, addComment];
+}
+```
+
+```ts
+// src/services/service.registry.ts (its module imports DiscoveryModule)
+@Injectable()
+export class ServiceRegistry {
+  constructor(private readonly discovery: DiscoveryService) {}
+
+  list(): Service[] {
+    return this.discovery
+      .getProviders({ metadataKey: AreaService.KEY })
+      .map((provider) => provider.instance as Service);
+  }
+}
+```
+
+### Better Auth
+
+Better Auth handles local and OIDC login, and stores its own tables in PostgreSQL:
+
+```ts
+// src/auth/auth.ts
+import { betterAuth } from 'better-auth';
+import { genericOAuth } from 'better-auth/plugins';
+import { Pool } from 'pg';
+
+export const auth = betterAuth({
+  database: new Pool({ connectionString: process.env.DATABASE_URL }),
+  emailAndPassword: { enabled: true },
+  account: { encryptOAuthTokens: true },
+  plugins: [
+    genericOAuth({
+      config: [
+        {
+          providerId: 'oidc',
+          clientId: process.env.OIDC_CLIENT_ID!,
+          clientSecret: process.env.OIDC_CLIENT_SECRET!,
+          discoveryUrl: process.env.OIDC_DISCOVERY_URL!,
+        },
+      ],
+    }),
+  ],
+});
+```
+
+The integration registers a global guard, so every route needs a session unless we say otherwise:
+
+```ts
+// src/app.module.ts
+@Module({
+  imports: [AuthModule.forRoot({ auth }), ServicesModule, WorkflowsModule, EngineModule],
+})
+export class AppModule {}
+```
+
+```ts
+// src/modules/workflows/workflows.controller.ts
+@Controller('workflows')
+export class WorkflowsController {
+  constructor(private readonly workflows: WorkflowsService) {}
+
+  @Get()
+  list(@Session() session: UserSession) {
+    return this.workflows.listFor(session.user.id);
+  }
+}
+
+// src/engine/hooks.controller.ts
+@Controller('hooks')
+export class HooksController {
+  @Post(':hookId')
+  @AllowAnonymous() // called by third-party services: we check their signature instead
+  receive(@Param('hookId') hookId: string, @Body() payload: unknown) {
+    // ...
+  }
+}
+```
+
+`AuthModule`, `Session`, `UserSession` and `AllowAnonymous` come from `@thallesp/nestjs-better-auth`.
+
+### Bootstrap
+
+```ts
+// src/main.ts
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false, // required by Better Auth
+  });
+
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+
+  const config = new DocumentBuilder().setTitle('AREA API').build();
+  SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config));
+
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();
+```
+
+### Service connections
+
+Better Auth handles who the user is. What we may do on their behalf, the OAuth2 tokens of each connected service, stays in our own code and table:
 
 | Need                                                              | Handled by                 |
 | ----------------------------------------------------------------- | -------------------------- |
 | Username and password, account confirmation, sessions, OIDC login | Better Auth                |
 | Service connections: delegated tokens, encryption, refresh        | Our code and our own table |
 
-Service tokens stay in our own code because of two documented Better Auth limits:
-
-- OAuth tokens are only encrypted if `encryptOAuthTokens` is turned on (default: `false`).
-- A custom refresh function "is not currently supported for custom OAuth providers configured through the Generic OAuth Plugin".
-
-Better Auth's OpenAPI plugin "is still in the early stages of development", and it serves its own document at `/api/auth/reference`, separate from ours. The contract test has to cover both.
+Better Auth's custom refresh function doesn't work with providers added through the Generic OAuth plugin, and we need refresh for every service. Better Auth also serves its own OpenAPI document, separate from ours, so the contract test has to cover both.
 
 ### HTTP adapter
 
-Still open. NestJS recommends its Node adapter since 12.3, while the Better Auth integration documents beta support for Fastify and doesn't mention the Node adapter. The Better Auth proof of concept decides which adapter we keep.
-
-### Fallback
-
-If the Better Auth integration doesn't hold up, we write our own login routes with `openid-client` instead. The framework stays the same either way.
+Still open. NestJS recommends its Node adapter since 12.3, while the Better Auth integration documents beta support for Fastify and doesn't mention the Node adapter. The Better Auth proof of concept decides.
 
 ---
 
-## Practical evidence
+## Proofs of concept
 
-The comparison above rests on documentation. The subject also asks for practical evidence, so each point we rely on is checked with a small proof of concept (POC) before the MVP. _(planned)_
+_(planned)_ Each one is small exploratory code that checks a point the choice relies on, before the MVP.
 
-| POC                   | Question it answers                                                                                          | Done when                                                                                                      | Owner     | Status  |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | --------- | ------- |
-| Contract test         | Does a test fail when a controller and the OpenAPI description disagree? Are the Better Auth routes covered? | A deliberately changed endpoint makes the test fail, and we know how the delivered stack shows the description | _to fill_ | Planned |
-| Better Auth in NestJS | Does the community integration work for local and OIDC login, and on which adapter?                          | Sign-up, login and OIDC login work on the adapter we keep                                                      | _to fill_ | Planned |
-| Service connection    | Can we store a service's OAuth2 token encrypted and refresh it safely?                                       | A real service stays connected after a refresh, a restart, and two workers refreshing at once                  | _to fill_ | Planned |
+| Proof of concept      | What we check                                                                                    | Done when                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Contract test         | A test fails when a controller and the OpenAPI description disagree, Better Auth routes included | A deliberately changed endpoint makes the test fail                                           |
+| Better Auth in NestJS | The community integration works for local and OIDC login, and on which adapter                   | Sign-up, login and OIDC login work on the adapter we keep                                     |
+| Service connection    | A service's OAuth2 token is stored encrypted and refreshed safely                                | A real service stays connected after a refresh, a restart, and two workers refreshing at once |
 
-When a POC is done, link its code or merge request here and write its result in one line.
+When one is done, link its code or merge request here with its result in one line.
 
 ---
 
@@ -223,18 +331,20 @@ All sources were checked on 2026-11-26.
 
 | Source                                                                                                                                                                                                                   | Used for                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| [NestJS: Modules](https://docs.nestjs.com/modules)                                                                                                                                                                       | Structure                                    |
+| [The Benchmarker: web-frameworks](https://github.com/the-benchmarker/web-frameworks), [raw results](https://raw.githubusercontent.com/the-benchmarker/web-frameworks/develop/data.min.json)                              | Throughput and latency                       |
+| [Fastify: Benchmarks](https://fastify.dev/benchmarks/)                                                                                                                                                                   | Fastify and Express figures (run by Fastify) |
+| [NestJS: HTTP adapters and performance](https://docs.nestjs.com/techniques/performance)                                                                                                                                  | Adapters, adapter benchmark                  |
+| [NestJS: Modules](https://docs.nestjs.com/modules), [Discovery service](https://docs.nestjs.com/fundamentals/discovery-service)                                                                                          | Structure, custom decorators                 |
 | [NestJS: OpenAPI](https://docs.nestjs.com/openapi/introduction)                                                                                                                                                          | OpenAPI generation, production advice        |
 | [NestJS: Validation](https://docs.nestjs.com/techniques/validation)                                                                                                                                                      | `ValidationPipe`, `whitelist`                |
 | [NestJS: Helmet](https://docs.nestjs.com/security/helmet), [CSRF](https://docs.nestjs.com/security/csrf), [CORS](https://docs.nestjs.com/security/cors), [Rate limiting](https://docs.nestjs.com/security/rate-limiting) | Security features                            |
 | [NestJS: Standalone applications](https://docs.nestjs.com/standalone-applications)                                                                                                                                       | Worker                                       |
-| [NestJS: HTTP adapters and performance](https://docs.nestjs.com/techniques/performance)                                                                                                                                  | Adapters, adapter benchmark, Fastify caveats |
-| [Fastify: Benchmarks](https://fastify.dev/benchmarks/)                                                                                                                                                                   | Fastify and Express figures (run by Fastify) |
 | [Fastify: Ecosystem](https://fastify.dev/ecosystem/)                                                                                                                                                                     | Official plugins                             |
 | [FastAPI: Features](https://fastapi.tiangolo.com/features/)                                                                                                                                                              | OpenAPI and validation                       |
 | [Better Auth: Introduction](https://www.better-auth.com/docs/introduction)                                                                                                                                               | TypeScript only                              |
 | [Better Auth: NestJS integration](https://www.better-auth.com/docs/integrations/nestjs)                                                                                                                                  | Community status, Fastify beta, global guard |
 | [Better Auth: Fastify integration](https://www.better-auth.com/docs/integrations/fastify)                                                                                                                                | Fastify integration                          |
+| [Better Auth: PostgreSQL](https://www.better-auth.com/docs/adapters/postgresql), [Generic OAuth](https://www.better-auth.com/docs/plugins/generic-oauth)                                                                 | Configuration                                |
 | [Better Auth: Options](https://www.better-auth.com/docs/reference/options)                                                                                                                                               | `encryptOAuthTokens`                         |
 | [Better Auth: OAuth](https://www.better-auth.com/docs/concepts/oauth)                                                                                                                                                    | Token refresh limits                         |
 | [Better Auth: OpenAPI plugin](https://www.better-auth.com/docs/plugins/open-api)                                                                                                                                         | Separate authentication document             |

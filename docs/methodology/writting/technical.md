@@ -100,7 +100,7 @@ One or two sentences: what this page covers and who it is for.
 - **Give the reason**, not only the rule or the choice. "Clone inside the WSL file system, because file watching is much faster there" is useful; "Clone inside WSL" is not enough.
 - **Say what is decided and what isn't.** If something is still open, write it, and link the question or merge request where it will be settled.
 - **Be concrete.** Name the file, the command, the endpoint, the table. Prefer an example to a paragraph.
-- **Be honest about limits.** If a figure comes from a project's own benchmark, or a feature isn't tested, say so. The [technology selection](../../technical/selection/README.md#reading-the-sources) shows how, source by source.
+- **Be honest about limits.** If a figure comes from a project's own benchmark, or a feature isn't tested, say so. The [benchmarks we used](../../technical/selection/README.md#benchmarks-we-used) for the technology selection show how: each one comes with its setup and date.
 - **Use the project's words** consistently: _service_, _action_, _reaction_, _workflow_, _node_, _hook_, _run_. Don't call the same thing two names on two pages.
 
 ---

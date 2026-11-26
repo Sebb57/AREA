@@ -12,7 +12,7 @@ New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools
 | --------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------ |
 | [Dependencies](./dependencies.md)                   | What to install, its role, and how on Linux, macOS and Windows                  | Written                  |
 | [Tools](./tools.md)                                 | Docker Compose, package manager, scripts and Git conventions                    | Written; scripts planned |
-| [Technology selection](./selection/README.md)       | Summary of the choices, how we read our sources, proofs of concept to run       | Written                  |
+| [Technology selection](./selection/README.md)       | Summary of the choices and the benchmarks they rely on                          | Written                  |
 | [Back-end selection](./selection/backend.md)        | NestJS against Fastify, FastAPI and Go                                          | Written                  |
 | [Persistence selection](./selection/persistence.md) | PostgreSQL against MySQL, MongoDB and SQLite                                    | Written                  |
 | [Front-end selection](./selection/frontend.md)      | React and React Native (Expo) against the other web and mobile options          | Written                  |
@@ -23,7 +23,7 @@ New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools
 | Additional requirements                             | Selected features, and where each acceptance criterion can be observed          | To write                 |
 | Architecture decisions                              | One record per decision in `decisions/`: alternatives, consequences, revisions  | To write                 |
 
-The pages marked _To write_ are the ones the subject expects the technical documentation to cover. Add each one to this folder and link it here when it exists.
+The pages marked _To write_ come next. Add each one to this folder and link it here when it exists.
 
 Other documentation lives next door:
 
@@ -43,7 +43,7 @@ These choices are final. Each selection document explains the alternatives we co
 | Persistence | PostgreSQL 18                                                      | [Persistence selection](./selection/persistence.md)            |
 | Web client  | React + Vite                                                       | [Web comparison](./selection/frontend.md#web-comparison)       |
 | Mobile      | React Native (Expo)                                                | [Mobile comparison](./selection/frontend.md#mobile-comparison) |
-| Auth        | Better Auth (login, OIDC) + our own code for service OAuth2 tokens | [Authentication](./selection/backend.md#authentication)        |
+| Auth        | Better Auth (login, OIDC) + our own code for service OAuth2 tokens | [Better Auth in NestJS](./selection/backend.md#better-auth)    |
 | Build & run | Docker Compose, bun                                                | [Tools](./tools.md#docker-compose)                             |
 
 ---

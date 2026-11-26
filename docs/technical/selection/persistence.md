@@ -1,8 +1,6 @@
 # Persistence technology selection
 
-This document compares the databases we considered for AREA, and explains why we chose PostgreSQL. It is one of the three technology selection documents of the Plan milestone, with [back-end](./backend.md) and [front-end](./frontend.md).
-
-It relies on public sources, mostly official documentation: we found no recent, neutral benchmark of these databases on a workload like ours (see [performance](#performance)). How we read sources is described once in the [summary](./README.md#reading-the-sources).
+We compared four databases for AREA: PostgreSQL, MySQL, MongoDB and SQLite. We chose PostgreSQL.
 
 > **Choice:** PostgreSQL 18. **Runner-up:** MySQL 8.4. See [Decision](#decision).
 
@@ -17,26 +15,26 @@ It relies on public sources, mostly official documentation: we found no recent, 
 - [Community](#community)
 - [Trade-offs](#trade-offs)
 - [Decision](#decision)
-- [Consequences for the data model](#consequences-for-the-data-model)
-- [Practical evidence](#practical-evidence)
+- [PostgreSQL in AREA](#postgresql-in-area)
+- [Proofs of concept](#proofs-of-concept)
 - [Sources](#sources)
 
 ---
 
 ## Candidates
 
-| Candidate       | Kind                      | Why we considered it                                  |
-| --------------- | ------------------------- | ----------------------------------------------------- |
-| PostgreSQL 18   | Relational, client/server | Relations plus indexable JSON; the most used database |
-| MySQL 8.4 (LTS) | Relational, client/server | Widely known; JSON and `SKIP LOCKED` too              |
-| MongoDB         | Document, client/server   | Stores a workflow graph as a document                 |
-| SQLite          | Relational, embedded      | No server to run at all                               |
+| Candidate       | Kind                      | Why we considered it                     |
+| --------------- | ------------------------- | ---------------------------------------- |
+| PostgreSQL 18   | Relational, client/server | Relations plus indexable JSON            |
+| MySQL 8.4 (LTS) | Relational, client/server | Widely known; JSON and `SKIP LOCKED` too |
+| MongoDB         | Document, client/server   | Stores a workflow graph as a document    |
+| SQLite          | Relational, embedded      | No server to run at all                  |
 
 ---
 
 ## Criteria
 
-From the [subject requirements](./README.md#what-the-subject-asks-for), these are the ones that weigh on persistence, from most to least important:
+From most to least important:
 
 | Criterion     | Why it matters for AREA                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------------------- |
@@ -46,69 +44,82 @@ From the [subject requirements](./README.md#what-the-subject-asks-for), these ar
 | Security      | Delegated OAuth2 tokens must be stored safely, and the application should only get the rights it needs. |
 | Concurrency   | The API server and the worker write at the same time.                                                   |
 | Community     | Drivers, help and examples are easier to find for widely used databases.                                |
-| Performance   | Lowest weight: a few users and their runs are small volumes for any of these databases.                 |
+| Performance   | A few users and their runs are small volumes for any of these databases.                                |
 
 ---
 
 ## Features
 
-| Feature                     | PostgreSQL                        | MySQL                                                             | MongoDB                                                 | SQLite                           |
-| --------------------------- | --------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------- |
-| Insert unless it exists     | `INSERT … ON CONFLICT DO NOTHING` | `INSERT IGNORE`, or `ON DUPLICATE KEY UPDATE`                     | Unique index; the duplicate insert fails                | `INSERT … ON CONFLICT`           |
-| Return the changed row      | `RETURNING`                       | Not available in `INSERT`                                         | `findOneAndUpdate` returns the document                 | `RETURNING`                      |
-| Claim a job without waiting | `FOR UPDATE SKIP LOCKED`          | `FOR UPDATE SKIP LOCKED`                                          | `findOneAndUpdate` on one document                      | Only one writer at a time        |
-| Workflow graph (JSON)       | `jsonb`, with GIN indexes         | `JSON`, indexed through generated columns or multi-valued indexes | Native documents                                        | JSON functions                   |
-| Relations                   | Foreign keys                      | Foreign keys                                                      | References and `$lookup`, no foreign keys               | Foreign keys                     |
-| Transactions                | Yes                               | Yes                                                               | Multi-document only on a replica set or sharded cluster | Yes                              |
-| Concurrent writers          | Yes                               | Yes                                                               | Yes                                                     | "only one writer at any instant" |
+| Feature                     | PostgreSQL                        | MySQL                                                             | MongoDB                                                 | SQLite                     |
+| --------------------------- | --------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- | -------------------------- |
+| Insert unless it exists     | `INSERT … ON CONFLICT DO NOTHING` | `INSERT IGNORE`, or `ON DUPLICATE KEY UPDATE`                     | Unique index; the duplicate insert fails                | `INSERT … ON CONFLICT`     |
+| Return the changed row      | `RETURNING`                       | Not available                                                     | `findOneAndUpdate` returns the document                 | `RETURNING`                |
+| Claim a job without waiting | `FOR UPDATE SKIP LOCKED`          | `FOR UPDATE SKIP LOCKED`                                          | `findOneAndUpdate` on one document                      | Only one writer at a time  |
+| Workflow graph (JSON)       | `jsonb`, with GIN indexes         | `JSON`, indexed through generated columns or multi-valued indexes | Native documents                                        | JSON functions             |
+| Relations                   | Foreign keys                      | Foreign keys                                                      | References and `$lookup`, no foreign keys               | Foreign keys               |
+| Transactions                | Yes                               | Yes                                                               | Multi-document only on a replica set or sharded cluster | Yes                        |
+| Concurrent writers          | Yes                               | Yes                                                               | Yes                                                     | No, one writer at any time |
 
-- **Atomic deduplication.** PostgreSQL documents that `ON CONFLICT DO UPDATE` "guarantees an atomic `INSERT` or `UPDATE` outcome", "even under high concurrency".
-- **Queue claims.** PostgreSQL's documentation names this use of `SKIP LOCKED` itself: it "can be used to avoid lock contention with multiple consumers accessing a queue-like table". With `RETURNING`, one `UPDATE … RETURNING` statement claims a job and returns it. MySQL needs a `SELECT … FOR UPDATE SKIP LOCKED` and then an `UPDATE`, in one transaction.
-- **MongoDB transactions** run on replica sets and sharded clusters, so even a development setup must run MongoDB as a replica set.
-- **SQLite** "will only allow one writer at any instant in time", and its own documentation says to use "a client/server database engine instead" when many clients send SQL over a network.
+PostgreSQL documents `ON CONFLICT` as atomic even under high concurrency, and names `SKIP LOCKED` as the way to let several consumers read a queue table without blocking each other. With `RETURNING`, claiming a job and reading it is a single statement. MySQL needs a `SELECT … FOR UPDATE SKIP LOCKED` followed by an `UPDATE`, in one transaction (see [below](#claiming-a-run)).
+
+MongoDB transactions need a replica set, even for development. SQLite only allows one writer at a time, and its own documentation recommends a client/server database when many clients write over a network.
 
 ---
 
 ## Security
 
-| Protection                | PostgreSQL                              | MySQL                                                                                  | MongoDB                   | SQLite                  |
-| ------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------- | ----------------------- |
-| Row-level policies        | Row security policies, per role         | None described in the manual's security chapter                                        | No equivalent found       | No user accounts at all |
-| Precise idempotent insert | `ON CONFLICT` only handles the conflict | `INSERT IGNORE` also turns other errors, such as data conversion errors, into warnings | Not applicable            | `ON CONFLICT`           |
-| Least-privilege accounts  | Roles and `GRANT`                       | Users and `GRANT`                                                                      | Role-based access control | File permissions only   |
+| Protection                | PostgreSQL                              | MySQL                                                 | MongoDB                   | SQLite                  |
+| ------------------------- | --------------------------------------- | ----------------------------------------------------- | ------------------------- | ----------------------- |
+| Row-level policies        | Row security policies, per role         | None described in the manual's security chapter       | No equivalent found       | No user accounts at all |
+| Precise idempotent insert | `ON CONFLICT` only handles the conflict | `INSERT IGNORE` also turns other errors into warnings | Not applicable            | `ON CONFLICT`           |
+| Least-privilege accounts  | Roles and `GRANT`                       | Users and `GRANT`                                     | Role-based access control | File permissions only   |
 
-Row security policies "restrict, on a per-user basis, which rows can be returned by normal queries or inserted, updated, or deleted". We don't need them on day one, but they are a second barrier if a query forgets to filter by user.
+Row security policies restrict which rows each role can read or change. We don't need them on day one, but they are a second barrier if a query forgets to filter by user.
 
-Whichever database we use, we need:
-
-- **parameterized queries**, never SQL built from strings;
-- **an application role that doesn't own the database**, so a bug can't drop or alter tables;
-- **OAuth tokens encrypted by the application** before they are stored, since disk encryption does nothing against a leaked query.
+Whatever the database, we use parameterized queries only, an application role that doesn't own the schema, and OAuth tokens encrypted by the application before they are stored. Disk encryption does nothing against a leaked query.
 
 ---
 
 ## Job queue in the database
 
-Keeping pending runs in the database lets us start without Redis or a broker. It matters for two additional requirements we may pick: [ENG-ASYNC](../../project/area-additional_features.pdf) asks that "an existing broker or job queue carries pending work", and ENG-RETRY asks for bounded retries with growing delays and a dead-letter store.
+Keeping pending runs in the database lets us start without Redis or a broker. It also covers two additional features we may pick: ENG-ASYNC (an existing job queue carries pending work) and ENG-RETRY (bounded retries with growing delays, and a dead-letter store).
 
-Existing projects show this is established practice:
+This is common practice:
 
-| Project                                             | What it shows                                                                                                                                                                                                                         |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [pg-boss](https://github.com/timgit/pg-boss)        | A job queue "built in Node.js on top of PostgreSQL" that "relies on Postgres's SKIP LOCKED", with retries, exponential backoff and dead letter queues. Needs PostgreSQL 13+ and Node 22.12+ or Bun. "It is maintained by one person." |
-| [Solid Queue](https://github.com/rails/solid_queue) | Rails' database-backed queue uses `FOR UPDATE SKIP LOCKED` on "MySQL, PostgreSQL, or SQLite", and is "designed for the highest throughput" with MySQL 8+, MariaDB 10.6+ or PostgreSQL 9.5+.                                           |
+| Project                                             | What it shows                                                                                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [pg-boss](https://github.com/timgit/pg-boss)        | A Node.js job queue built on PostgreSQL's `SKIP LOCKED`, with retries, exponential backoff and dead-letter queues. Runs on Bun too. Maintained by one person. |
+| [Graphile Worker](https://worker.graphile.org/)     | Another Node.js job queue on PostgreSQL, which publishes its throughput (see [Performance](#performance)).                                                    |
+| [Solid Queue](https://github.com/rails/solid_queue) | Rails' database-backed queue, which uses `FOR UPDATE SKIP LOCKED` on MySQL, PostgreSQL or SQLite.                                                             |
 
-The limits are known too. A Microsoft article on PostgreSQL job queues (April 2026) describes table bloat, WAL volume and lock contention at "thousands of concurrent workers", and concludes: "Under 100 concurrent workers, simple jobs, Postgres with SKIP LOCKED is fine". AREA runs a handful of workers.
+The limits are known too. A Microsoft article on PostgreSQL job queues (April 2026) describes table bloat and lock contention with thousands of concurrent workers, and considers PostgreSQL with `SKIP LOCKED` fine under 100 workers. AREA runs a handful.
 
-So both PostgreSQL and MySQL can carry the queue. What separates them is in the details above: a one-statement claim with `RETURNING`, and pg-boss, which already exists for our language.
+Both PostgreSQL and MySQL can carry the queue. What separates them is the one-statement claim with `RETURNING`, and pg-boss, which already exists for our language.
 
 ---
 
 ## Performance
 
-We found no recent, neutral benchmark that compares these databases on a workload like ours. A three-way academic paper and a vendor whitepaper exist, but we don't rely on them (see [sources we left out](./README.md#sources-we-left-out)).
+### PostgreSQL and MySQL
 
-Our volumes are small, so performance doesn't separate the candidates. Correctness under concurrency does, and it is documented by each database, so we compare that instead.
+Mark Callaghan, who works on database performance, publishes regular HammerDB tests on his blog, Small Datum. In March 2026, he ran the TPC-C-like `tproc-c` workload with 1 user and 100 warehouses on a small server (AMD Ryzen 7 7735HS, 8 cores, 32 GB of RAM, NVMe, Ubuntu 24.04). Throughput in new orders per minute:
+
+| Database        | Without stored procedures | With stored procedures |
+| --------------- | ------------------------- | ---------------------- |
+| PostgreSQL 18.2 | 33,261                    | 33,679                 |
+| MySQL 8.4.8     | 9,400                     | 16,874                 |
+
+His February 2026 post, on the same server and with all versions since PostgreSQL 12 and MySQL 5.6, finds modern PostgreSQL about twice as fast as MySQL, except with 6 users and larger datasets (1,000 and 2,000 warehouses), where the two have similar throughput.
+
+This is one author, on one small machine, with an order-processing workload. It doesn't say much about AREA, except that PostgreSQL is not the slow option.
+
+### Queue throughput
+
+Graphile Worker measured about 15,600 trivial jobs per second without batching and 184,000 with batching, on an Intel i9-14900K running both PostgreSQL and the workers (4 Node.js processes, 24 jobs at a time each), with an average of about 4 ms between queuing a job and starting it. AREA will run a few jobs per minute.
+
+### MongoDB and SQLite
+
+We found no recent, neutral figures comparing them to PostgreSQL on a workload like ours (see [sources we left out](./README.md#sources-we-left-out)). For SQLite, the limit is the single writer, not speed.
 
 ---
 
@@ -129,12 +140,12 @@ Stack Overflow Developer Survey 2026, databases, all respondents (12,061 answers
 
 ## Trade-offs
 
-| Option     | Strengths                                                                                                       | Weaknesses                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| PostgreSQL | Atomic `ON CONFLICT`; one-statement queue claims; `jsonb` with GIN indexes; row security; most used and admired | One more server to run; queue tables need vacuum tuning at a scale far above ours               |
-| MySQL      | Relations, JSON and `SKIP LOCKED`; widely known                                                                 | No `RETURNING`; `INSERT IGNORE` hides other errors; JSON indexed only through generated columns |
-| MongoDB    | Stores the graph natively; atomic single-document updates                                                       | No foreign keys for our relational data; transactions need a replica set                        |
-| SQLite     | No server to run or deploy                                                                                      | One writer at a time, which doesn't suit an API server plus a worker                            |
+| Option     | Strengths                                                                                                       | Weaknesses                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| PostgreSQL | Atomic `ON CONFLICT`; one-statement queue claims; `jsonb` with GIN indexes; row security; most used and admired | One more server to run; queue tables need vacuum tuning at a scale far above ours                      |
+| MySQL      | Relations, JSON and `SKIP LOCKED`; widely known                                                                 | No `RETURNING`; `INSERT IGNORE` hides other errors; slower in the Small Datum tests at low concurrency |
+| MongoDB    | Stores the graph natively; atomic single-document updates                                                       | No foreign keys for our relational data; transactions need a replica set                               |
+| SQLite     | No server to run or deploy                                                                                      | One writer at a time, which doesn't suit an API server plus a worker                                   |
 
 ---
 
@@ -142,40 +153,111 @@ Stack Overflow Developer Survey 2026, databases, all respondents (12,061 answers
 
 **We use PostgreSQL 18.**
 
-- **Data model:** our data is mostly relational (users, services, connections, runs), with one JSON graph per workflow, which `jsonb` stores and indexes.
-- **Correct hooks:** a unique constraint with `ON CONFLICT DO NOTHING` gives an outcome the documentation guarantees to be atomic under concurrency.
-- **Queue:** `SKIP LOCKED` is documented for queue tables, and pg-boss gives us retries and dead letters if we'd rather not write them ourselves.
-- **Security:** row security policies are available, and `ON CONFLICT` doesn't hide unrelated errors.
-- **Community:** the most used and most admired database in the 2026 survey.
-- **Cost:** one more service in the stack, and queue tables that need care only at a scale far above ours.
+Most of our data is relational (users, services, connections, runs), with one JSON graph per workflow, which `jsonb` stores and indexes. A unique constraint with `ON CONFLICT DO NOTHING` makes hook deduplication atomic, which is our first criterion. `SKIP LOCKED` lets the database be our job queue, and pg-boss gives us retries and dead letters without writing them ourselves. Row security policies are there if we need a second barrier. It is also the most used and most admired database in the 2026 survey, and the fastest of the two relational candidates in the tests we found.
+
+The cost is one more service in the stack, and queue tables that need care only at a scale far above ours.
 
 MySQL was the runner-up: it has JSON and `SKIP LOCKED` too, but no `RETURNING`, a coarser `INSERT IGNORE` and no row security. MongoDB fits our relational data poorly, and SQLite can't take writes from the API server and the worker at once.
 
-**Version:** PostgreSQL 19 was released on November 19, 2026. We start on 18, which has a year of minor releases behind it. Each major version is supported "for 5 years after its initial release", so moving to 19 later is a routine upgrade.
+PostgreSQL 19 came out on November 19, 2026. We start on 18, which has a year of minor releases behind it. Each major version is supported for 5 years, so moving to 19 later is a routine upgrade.
 
 ---
 
-## Consequences for the data model
+## PostgreSQL in AREA
 
-_(planned)_ The full model will go in the persistence model page of the [technical documentation](../README.md#contents). The choice already implies:
+_(planned)_ The full model will be in the persistence model page of the [technical documentation](../README.md#contents). The code below shows what the choice gives us.
 
-- **Hook events** have a unique key (hook, event identifier). Inserting an event uses `ON CONFLICT DO NOTHING`, and only an inserted event creates a run.
-- **Runs** are the queue: workers claim them with `SKIP LOCKED`, through pg-boss or our own code. A partial index, "built over a subset of a table", can cover only the queued runs.
-- **Service connections** store tokens encrypted by the application.
-- **The application role** has no ownership rights on the schema.
+### Hook deduplication
+
+```sql
+CREATE TABLE hook_events (
+  hook_id     uuid        NOT NULL REFERENCES hooks (id),
+  event_id    text        NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (hook_id, event_id)
+);
+
+-- Returns no row if we already had this event: no run is created.
+INSERT INTO hook_events (hook_id, event_id)
+VALUES ($1, $2)
+ON CONFLICT DO NOTHING
+RETURNING hook_id;
+```
+
+### Claiming a run
+
+If we write the queue ourselves, a worker claims the oldest queued run in one statement, and never waits on a run another worker holds:
+
+```sql
+UPDATE runs
+SET status = 'running', started_at = now()
+WHERE id = (
+  SELECT id FROM runs
+  WHERE status = 'queued'
+  ORDER BY created_at
+  LIMIT 1
+  FOR UPDATE SKIP LOCKED
+)
+RETURNING *;
+
+-- Only the queued runs are indexed, so the index stays small.
+CREATE INDEX runs_queued ON runs (created_at) WHERE status = 'queued';
+```
+
+The same claim in MySQL takes a transaction and two statements, since `UPDATE` can't return the row:
+
+```sql
+START TRANSACTION;
+SELECT id FROM runs WHERE status = 'queued' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED;
+UPDATE runs SET status = 'running', started_at = NOW() WHERE id = ?;
+COMMIT;
+```
+
+### With pg-boss
+
+pg-boss does the same with retries and a dead-letter queue, which is what ENG-RETRY asks for:
+
+```ts
+import { PgBoss } from 'pg-boss';
+
+const boss = new PgBoss(process.env.DATABASE_URL!);
+boss.on('error', console.error);
+await boss.start();
+
+await boss.createQueue('runs-failed');
+await boss.createQueue('runs', {
+  retryLimit: 5,
+  retryDelay: 30, // seconds
+  retryBackoff: true, // 30 s, 60 s, 120 s...
+  deadLetter: 'runs-failed',
+});
+
+// API server, when a hook fires
+await boss.send('runs', { runId });
+
+// Worker
+await boss.work('runs', async ([job]) => {
+  await engine.execute(job.data.runId);
+});
+```
+
+### Rights and secrets
+
+- Service connections store tokens encrypted by the application.
+- The application connects with a role that can read and write data, but doesn't own the schema. Migrations run with a separate role.
 
 ---
 
-## Practical evidence
+## Proofs of concept
 
-The comparison above rests on documentation. The subject also asks for practical evidence, so each point we rely on is checked with a small proof of concept (POC) before the MVP. _(planned)_
+_(planned)_ Each one is small exploratory code that checks a point the choice relies on, before the MVP.
 
-| POC                | Question it answers                                                                           | Done when                                                                  | Owner     | Status  |
-| ------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------- | ------- |
-| Hook deduplication | Is an event processed once when it arrives twice at the same time?                            | Many concurrent copies of one event create exactly one run                 | _to fill_ | Planned |
-| Job claims         | Do several workers never claim the same run? Do we use pg-boss or our own `SKIP LOCKED` code? | Several workers empty a queue with no run claimed twice, and we picked one | _to fill_ | Planned |
+| Proof of concept   | What we check                                                                        | Done when                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Hook deduplication | An event is processed once when it arrives twice at the same time                    | Many concurrent copies of one event create exactly one run                 |
+| Job claims         | Several workers never claim the same run, and whether we keep pg-boss or our own SQL | Several workers empty a queue with no run claimed twice, and we picked one |
 
-When a POC is done, link its code or merge request here and write its result in one line.
+When one is done, link its code or merge request here with its result in one line.
 
 ---
 
@@ -185,6 +267,9 @@ All sources were checked on 2026-11-26.
 
 | Source                                                                                                                                                                                         | Used for                                           |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| [Small Datum: CPU efficiency for MariaDB, MySQL and Postgres (March 2026)](https://smalldatum.blogspot.com/2026/03/cpu-efficiency-for-mariadb-mysql-and.html)                                  | PostgreSQL and MySQL throughput                    |
+| [Small Datum: HammerDB tproc-c on a small server (February 2026)](https://smalldatum.blogspot.com/2026/02/hammerdb-tproc-c-on-small-server.html)                                               | PostgreSQL and MySQL across versions               |
+| [Graphile Worker: Performance](https://worker.graphile.org/docs/performance)                                                                                                                   | Queue throughput on PostgreSQL                     |
 | [PostgreSQL: INSERT](https://www.postgresql.org/docs/current/sql-insert.html)                                                                                                                  | `ON CONFLICT` atomicity, `RETURNING`               |
 | [PostgreSQL: SELECT, the locking clause](https://www.postgresql.org/docs/current/sql-select.html)                                                                                              | `SKIP LOCKED` for queue tables                     |
 | [PostgreSQL: JSON types](https://www.postgresql.org/docs/current/datatype-json.html)                                                                                                           | `jsonb`, GIN indexes                               |
@@ -197,7 +282,7 @@ All sources were checked on 2026-11-26.
 | [MySQL 8.4: Security](https://dev.mysql.com/doc/refman/8.4/en/security.html)                                                                                                                   | No row-level policies described                    |
 | [MongoDB: Transactions](https://www.mongodb.com/docs/manual/core/transactions/)                                                                                                                | Replica set requirement, single-document atomicity |
 | [SQLite: When to use](https://www.sqlite.org/whentouse.html), [WAL](https://www.sqlite.org/wal.html)                                                                                           | One writer at a time                               |
-| [pg-boss](https://github.com/timgit/pg-boss), [Solid Queue](https://github.com/rails/solid_queue)                                                                                              | Queues built on `SKIP LOCKED`                      |
+| [pg-boss](https://github.com/timgit/pg-boss), [queue options](https://pgboss.io/api/queues)                                                                                                    | Queue on `SKIP LOCKED`, retries, dead letters      |
+| [Solid Queue](https://github.com/rails/solid_queue)                                                                                                                                            | Queue on `SKIP LOCKED` in MySQL                    |
 | [Microsoft: Potential consequences of using Postgres as a job queue](https://techcommunity.microsoft.com/blog/adforpostgresql/potential-consequences-of-using-postgres-as-a-job-queue/4514332) | Limits of a database queue                         |
-| [Additional features (subject appendix)](../../project/area-additional_features.pdf)                                                                                                           | ENG-ASYNC, ENG-RETRY                               |
 | [Stack Overflow Survey 2026: worked with](https://survey.stackoverflow.co/2026/technology/data/databases), [admired](https://survey.stackoverflow.co/2026/technology/data/da-database)         | Community                                          |
