@@ -167,6 +167,8 @@ PostgreSQL 19 came out on November 19, 2026. We start on 18, which has a year of
 
 _(planned)_ The full model will be in the persistence model page of the [technical documentation](../README.md#contents). The code below shows what the choice gives us.
 
+The server reaches the database through Prisma ORM 7 (see [ORM selection](./orm.md)). The SQL below is what runs in PostgreSQL; each section says how we write it with Prisma.
+
 ### Hook deduplication
 
 ```sql
@@ -182,6 +184,16 @@ INSERT INTO hook_events (hook_id, event_id)
 VALUES ($1, $2)
 ON CONFLICT DO NOTHING
 RETURNING hook_id;
+```
+
+With Prisma, `createMany` with `skipDuplicates` generates this `ON CONFLICT DO NOTHING`, and its count tells us whether the event is new:
+
+```ts
+const { count } = await prisma.hookEvent.createMany({
+  data: [{ hookId, eventId }],
+  skipDuplicates: true,
+});
+if (count === 0) return; // already received: no run
 ```
 
 ### Claiming a run
@@ -203,6 +215,8 @@ RETURNING *;
 -- Only the queued runs are indexed, so the index stays small.
 CREATE INDEX runs_queued ON runs (created_at) WHERE status = 'queued';
 ```
+
+Prisma has no query-builder API for row locks, so this statement goes through `prisma.$queryRaw` as a tagged template, which keeps it parameterized (see [AREA's queries in each candidate](./orm.md#claiming-a-run)).
 
 The same claim in MySQL takes a transaction and two statements, since `UPDATE` can't return the row:
 
@@ -244,7 +258,7 @@ await boss.work('runs', async ([job]) => {
 ### Rights and secrets
 
 - Service connections store tokens encrypted by the application.
-- The application connects with a role that can read and write data, but doesn't own the schema. Migrations run with a separate role.
+- The application connects with a role that can read and write data, but doesn't own the schema. Migrations run with a separate role, through `prisma migrate deploy` (see [Prisma in AREA](./orm.md#migrations)).
 
 ---
 

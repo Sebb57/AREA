@@ -8,6 +8,7 @@ This page explains which tools you use day to day on AREA, what each one is for,
 - [Docker Compose](#docker-compose)
 - [Package manager](#package-manager)
 - [Package.json scripts](#packagejson-scripts)
+- [Prisma](#prisma)
 - [Git](#git)
 
 ---
@@ -84,6 +85,23 @@ These are the scripts we intend every package to expose, so that the same comman
 | `lint`      | Check code style and common mistakes               |
 | `typecheck` | Run the TypeScript compiler without emitting files |
 | `db`        | Starts the database in background via docker       |
+
+---
+
+## Prisma
+
+The server reads and writes the database through Prisma ORM 7 (see [ORM selection](./selection/orm.md)). _(planned)_ These are the commands you will use, from the server package:
+
+```bash
+bunx prisma migrate dev --name <change>   # after editing prisma/schema.prisma: writes and applies a migration
+bunx prisma generate                      # regenerates the client (migrate dev doesn't)
+bunx prisma migrate deploy                # applies committed migrations, as the stack does at start
+bunx prisma studio                        # browses the local database
+```
+
+> **Warning:** the `latest` tag of the `prisma` package is a Prisma 8 release candidate, which has no `migrate dev` or `generate`. Run `bunx prisma` from the server package, where `prisma@^7` is installed, and always add Prisma packages with `@^7`.
+
+Commit the files in `prisma/migrations/` with the schema change that produced them. Never edit a migration that is already on `dev`: write a new one.
 
 ---
 

@@ -15,6 +15,7 @@ New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools
 | [Technology selection](./selection/README.md)       | Summary of the choices and the benchmarks they rely on                          | Written                  |
 | [Back-end selection](./selection/backend.md)        | NestJS against Fastify, FastAPI and Go                                          | Written                  |
 | [Persistence selection](./selection/persistence.md) | PostgreSQL against MySQL, MongoDB and SQLite                                    | Written                  |
+| [ORM selection](./selection/orm.md)                 | Prisma against Drizzle, TypeORM and Kysely                                      | Written                  |
 | [Front-end selection](./selection/frontend.md)      | React and React Native (Expo) against the other web and mobile options          | Written                  |
 | Architecture                                        | Components, how they talk to each other, back-end layout                        | To write                 |
 | Workflow model                                      | Triggers, conditions, reactions, `{{ node.key }}` references, failure semantics | To write                 |
@@ -41,6 +42,7 @@ These choices are final. Each selection document explains the alternatives we co
 | ----------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
 | Back-end    | NestJS 12, TypeScript                                              | [Back-end selection](./selection/backend.md)                   |
 | Persistence | PostgreSQL 18                                                      | [Persistence selection](./selection/persistence.md)            |
+| ORM         | Prisma ORM 7 (pinned to `^7`)                                      | [ORM selection](./selection/orm.md)                            |
 | Web client  | React + Vite                                                       | [Web comparison](./selection/frontend.md#web-comparison)       |
 | Mobile      | React Native (Expo)                                                | [Mobile comparison](./selection/frontend.md#mobile-comparison) |
 | Auth        | Better Auth (login, OIDC) + our own code for service OAuth2 tokens | [Better Auth in NestJS](./selection/backend.md#better-auth)    |

@@ -161,7 +161,14 @@ src/
   modules/{workflows,accounts,runs}/   feature modules: controllers, providers, DTOs
   engine/                              hooks, queue, worker
   auth/                                Better Auth integration
+  prisma/                              the Prisma client and its Nest module
+  generated/prisma/                    Prisma client, generated, not committed
+prisma/
+  schema.prisma                        our models and Better Auth's
+  migrations/                          SQL migrations, committed
 ```
+
+How the server uses Prisma is described in [Prisma in AREA](./orm.md#prisma-in-area).
 
 ### Services
 
@@ -213,16 +220,17 @@ export class ServiceRegistry {
 
 ### Better Auth
 
-Better Auth handles local and OIDC login, and stores its own tables in PostgreSQL:
+Better Auth handles local and OIDC login. It stores its own tables in PostgreSQL through our Prisma client, so they live in `schema.prisma` and go through the same migrations as ours (see [ORM selection](./orm.md#better-auth)):
 
 ```ts
 // src/auth/auth.ts
 import { betterAuth } from 'better-auth';
+import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { genericOAuth } from 'better-auth/plugins';
-import { Pool } from 'pg';
+import { prisma } from '../prisma/client';
 
 export const auth = betterAuth({
-  database: new Pool({ connectionString: process.env.DATABASE_URL }),
+  database: prismaAdapter(prisma, { provider: 'postgresql' }),
   emailAndPassword: { enabled: true },
   account: { encryptOAuthTokens: true },
   plugins: [
@@ -344,7 +352,7 @@ All sources were checked on 2026-11-26.
 | [Better Auth: Introduction](https://www.better-auth.com/docs/introduction)                                                                                                                                               | TypeScript only                              |
 | [Better Auth: NestJS integration](https://www.better-auth.com/docs/integrations/nestjs)                                                                                                                                  | Community status, Fastify beta, global guard |
 | [Better Auth: Fastify integration](https://www.better-auth.com/docs/integrations/fastify)                                                                                                                                | Fastify integration                          |
-| [Better Auth: PostgreSQL](https://www.better-auth.com/docs/adapters/postgresql), [Generic OAuth](https://www.better-auth.com/docs/plugins/generic-oauth)                                                                 | Configuration                                |
+| [Better Auth: Prisma adapter](https://www.better-auth.com/docs/adapters/prisma), [Generic OAuth](https://www.better-auth.com/docs/plugins/generic-oauth)                                                                 | Configuration                                |
 | [Better Auth: Options](https://www.better-auth.com/docs/reference/options)                                                                                                                                               | `encryptOAuthTokens`                         |
 | [Better Auth: OAuth](https://www.better-auth.com/docs/concepts/oauth)                                                                                                                                                    | Token refresh limits                         |
 | [Better Auth: OpenAPI plugin](https://www.better-auth.com/docs/plugins/open-api)                                                                                                                                         | Separate authentication document             |
