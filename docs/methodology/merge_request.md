@@ -37,7 +37,7 @@ Open a merge request when the change on your branch is done. "Done" means:
 - [ ] The whole stack still builds and runs with `docker compose up --build`.
 - [ ] Tests pass, and new behaviour comes with tests.
 - [ ] Linters and type checks pass.
-- [ ] Documentation that the change makes wrong is updated in the same merge request (see [writing technical docs](./writting/technical.md#keeping-docs-up-to-date)).
+- [ ] Documentation that the change makes wrong is updated in the same merge request (see [writing technical docs](./writing/technical.md#keeping-docs-up-to-date)).
 - [ ] Commits follow the [Git conventions](./git.md#commit-messages), and the branch is up to date with `dev`.
 
 Until the project is scaffolded, the build, test and lint items apply as soon as the corresponding [scripts](../technical/tools.md#packagejson-scripts) exist.

@@ -69,4 +69,4 @@ bun dev            # start in watch mode
 
 ## Writing a technical page
 
-Refer to our methodology documentation on [how to write technical documentation](../methodology/writting/technical.md): page structure, style, status markers, and the template for architecture decision records.
+Refer to our methodology documentation on [how to write technical documentation](../methodology/writing/technical.md): page structure, style, status markers, and the template for architecture decision records.

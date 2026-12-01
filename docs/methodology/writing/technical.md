@@ -50,7 +50,7 @@ Each of these has a row in the [technical README](../../technical/README.md#cont
 ## Where pages live
 
 - One subject per file, in `docs/technical/`.
-- File names are lowercase words separated by dashes: `workflow-model.md`, `persistence-model.md`. The only exception is `README.md`, which is the folder's summary.
+- File names are lowercase English words separated by underscores: `workflow_model.md`, `persistence_model.md`. The only exception is `README.md`, which is the folder's summary. See [file and folder names](./file_format.md) for the full rules.
 - Architecture decision records go in `docs/technical/decisions/` (see [below](#architecture-decision-records)).
 - Technology selection documents go in `docs/technical/selection/`, with a summary in its `README.md`.
 - Every page is linked from the [Contents table](../../technical/README.md#contents) of the technical README, with a one-line description and a status. A page nobody can reach from the README doesn't exist.
@@ -142,12 +142,12 @@ An architecture decision record (ADR) is a short page that captures **one** impo
 
 Write one when a choice is hard to undo or affects several members: a technology, a data model, how the worker claims jobs, how tokens are stored, the shape of the service discovery endpoint…
 
-Files are numbered in order: `docs/technical/decisions/0001-nestjs-for-the-back-end.md`. Never reuse a number. Use this template:
+Files are numbered in order: `docs/technical/decisions/0001_nestjs_for_the_back_end.md`. Never reuse a number. Use this template:
 
 ```markdown
 # 0001. NestJS for the back-end
 
-- **Status:** Proposed | Accepted | Superseded by [0007](./0007-...md)
+- **Status:** Proposed | Accepted | Superseded by [0007](./0007_...md)
 - **Date:** YYYY-MM-DD
 - **Authors:** names of the members who contributed
 
