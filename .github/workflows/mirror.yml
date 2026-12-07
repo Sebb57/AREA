@@ -19,6 +19,7 @@ env:
 
 jobs:
   mirror:
+    if: github.repository == 'Sebb57/AREA'
     runs-on: ubuntu-latest
     steps:
       - name: Clone this repo
