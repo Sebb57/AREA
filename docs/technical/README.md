@@ -2,7 +2,7 @@
 
 This folder is for anyone who builds, runs or extends AREA. It explains how the product is put together and why. Start here, then follow the link to the page you need.
 
-New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools.md), and you should be able to build and run the stack.
+New to the project? Follow [Setup](./setup.md): it takes you from an empty machine to the stack running, step by step, and links to [Dependencies](./dependencies.md) and [Tools](./tools.md) on the way.
 
 ---
 
@@ -10,6 +10,7 @@ New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools
 
 | Page                                                | What you will find                                                              | Status                   |
 | --------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------ |
+| [Setup](./setup.md)                                 | Step by step: install, clone, configure, start the stack and check it works     | Written                  |
 | [Dependencies](./dependencies.md)                   | What to install, its role, and how on Linux, macOS and Windows                  | Written                  |
 | [Tools](./tools.md)                                 | Docker Compose, package manager, scripts and Git conventions                    | Written; scripts planned |
 | [Technology selection](./selection/README.md)       | Summary of the choices and the benchmarks they rely on                          | Written                  |
@@ -53,17 +54,13 @@ These choices are final. Each selection document explains the alternatives we co
 ## Quick start
 
 ```bash
-git clone <repository-url> AREA && cd AREA
-docker compose up --build        # whole stack, as delivered
+git clone git@github.com:Sebb57/AREA.git && cd AREA
+cp .env.example .env   # local settings, never committed
+bun install            # install all dependencies
+bun run all            # database, then server (:3000) and web client (:5173) in watch mode
 ```
 
-For local development:
-
-```bash
-bun install        # install all dependencies
-bun run db         # start the database in Docker
-bun dev            # start in watch mode
-```
+The full stack as delivered (`docker compose up --build`) is _(planned)_: today `compose.yaml` only holds the database. Details, other scripts and troubleshooting are in [Setup](./setup.md).
 
 ---
 
