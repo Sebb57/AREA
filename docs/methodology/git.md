@@ -187,7 +187,7 @@ Keep the description short (two to four words) and specific. If a branch starts 
 
 - One branch per change, created from an up-to-date `dev`.
 - Keep it short-lived: a few days at most. Long branches drift away from `dev` and are painful to merge.
-- Delete it once its merge request is merged.
+- Delete it once its merge request is merged, keeping an archive tag: run `archive_branch` (see [archiving a merged branch](./branch_archive.md)).
 
 ### Keeping up with `dev`
 
