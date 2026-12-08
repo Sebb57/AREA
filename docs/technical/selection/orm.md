@@ -85,7 +85,7 @@ The two queries that must be right, from [PostgreSQL in AREA](./persistence.md#p
 
 ### Hook deduplication
 
-A hook event must create a run only the first time it arrives:
+A hook event must create a run only the first time it arrives. The examples below use a small event table to compare the ORM APIs. The proposed schema applies the same atomic insert to `workflow_run`. [Persistence model](../architecture/Backend/persistence_model.md#hooks-and-run-history)
 
 ```ts
 // Prisma: skipDuplicates is ON CONFLICT DO NOTHING; count is 0 for a duplicate
@@ -304,7 +304,7 @@ The generated client goes in `src/generated/`, which is ignored by Git and regen
 
 ### Better Auth
 
-Better Auth uses the same client, so its tables are in `schema.prisma` and go through Prisma Migrate like ours (see [Better Auth in NestJS](./backend.md#better-auth)):
+Better Auth uses the same Prisma client for users and linked identities. Generate its models using the same `secondaryStorage` configuration as the server. Sessions and verification data use the shared `auth_state` PostgreSQL table. [Persistence model](../architecture/Backend/persistence_model.md#accounts-and-sessions) · [Better Auth in NestJS](./backend.md#better-auth)
 
 ```ts
 import { betterAuth } from "better-auth";
