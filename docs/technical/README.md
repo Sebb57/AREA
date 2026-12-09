@@ -52,18 +52,17 @@ These choices are final. Each selection document explains the alternatives we co
 
 ## Quick start
 
-```bash
-git clone <repository-url> AREA && cd AREA
-docker compose up --build        # whole stack, as delivered
-```
-
-For local development:
+Follow the [first launch instructions](../../README.md#first-launch) to
+configure `server/.env`, generate the Prisma client and apply migrations.
+For subsequent launches, run these commands from the repository root.
 
 ```bash
-bun install        # install all dependencies
-bun run db         # start the database in Docker
-bun dev            # start in watch mode
+docker compose --env-file server/.env up -d --wait db
+bun run back
 ```
+
+See [local authentication tests](../../README.md#test-authentication) for Mailpit
+and Google sign-in.
 
 ---
 

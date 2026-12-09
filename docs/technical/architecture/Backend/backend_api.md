@@ -1,6 +1,6 @@
 # Back-end API routes
 
-_(planned)_ This is the first implementation plan for the AREA API in `server/`. The first end-to-end workflow uses GitHub and Discord. The plan covers AREA accounts, service discovery and connections, workflow management, run history, and administration. The current server contains only the NestJS starter controller. [Epitech subject](../../../project/area-project.pdf) · [Service catalogue and examples](../../../project/service/service.md) · [Current server](../../../../server/src/app.controller.ts)
+This document covers the AREA authentication API and the planned routes for service discovery and connections, workflow management, run history and administration. The first end-to-end workflow uses GitHub and Discord. [Epitech subject](../../../project/area-project.pdf) · [Service catalogue and examples](../../../project/service/service.md)
 
 See the [persistence model](./persistence_model.md) for the proposed PostgreSQL schema behind these routes.
 
@@ -36,7 +36,7 @@ Enable `username({ displayUsername: false })` with `emailAndPassword.enabled` an
 
 Use the Better Auth client for session handling. The persistence plan stores session and verification data through Better Auth's PostgreSQL-backed `secondaryStorage` adapter. Use compatible, patched versions of `better-auth` and `@better-auth/expo` for the Expo proxy. In the 1.7 line the proxy fix starts at `1.7.16`. On the web, send credentials on cross-origin requests and allow the configured web origin with credentials in NestJS. On Android, include the cookie returned by `authClient.getCookie()` on protected requests made outside the auth client. Verify the browser-to-app callback and a subsequent authenticated request against NestJS. [Accounts and sessions](./persistence_model.md#accounts-and-sessions) · [Better Auth Expo integration](https://better-auth.com/docs/integrations/expo) · [Expo proxy route source](https://github.com/better-auth/better-auth/blob/main/packages/expo/src/routes.ts) · [Proxy patch advisory](https://github.com/better-auth/better-auth/security/advisories/GHSA-4wq4-2ppv-q3hg) · [NestJS CORS](https://docs.nestjs.com/security/cors)
 
-An isolated smoke test with Better Auth `1.7.2` and an in-memory adapter verified signup, email confirmation, username sign-in, session lookup, sign-out, account disabling and re-enabling, and the Google authorization URL. NestJS wiring, real email delivery and the Google callback still need integration tests.
+The Nest CLI generated the authentication module. The Better Auth connector mounts the eight routes above and provides the session guard. Google sign-in is enabled when both Google credentials are configured. [Auth module](../../../../server/src/auth/auth.module.ts) · [Local backend setup](../../../../README.md#run-the-backend-locally)
 
 ## Services and connections
 
@@ -163,14 +163,15 @@ Generate the NestJS operations from controllers and DTOs and include the Better 
 
 ## Planned API file tree
 
-HTTP methods appear in parentheses next to the files responsible for the corresponding routes. `app.module.ts` mounts the Better Auth handler configured in `auth/auth.ts`, and `main.ts` registers Swagger.
+HTTP methods appear in parentheses next to the files responsible for the corresponding routes. `app.module.ts` imports the module that mounts Better Auth. `main.ts` will register Swagger.
 
 ```text
 server/src/
 ├── main.ts                               (GET) /docs, /docs-json
 ├── app.module.ts
 ├── auth/
-│   └── auth.ts                           (GET, POST) /api/auth/* via Better Auth and its Expo plugin
+│   ├── auth.module.ts                    (GET, POST) authentication routes under /api/auth
+│   └── auth.ts                           Better Auth configuration
 ├── modules/
 │   ├── services/
 │   │   ├── services.module.ts
