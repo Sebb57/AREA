@@ -69,11 +69,16 @@ Before your first change, read [Git](../methodology/git.md) (branch names, commi
 
 ## 4. Configure the environment
 
-The settings that change from one machine to another live in a `.env` file at the repository root. It is ignored by Git: never commit it. Start from the example:
+The settings that change from one machine to another live in two `.env` files, both ignored by Git: never commit them. Start from the examples:
 
 ```bash
-cp .env.example .env
+cp .env.example .env                  # database container
+cp server/.env.example server/.env    # server
 ```
+
+### Database: `.env`
+
+The root `.env` is read by Docker Compose, so by `bun run db:up` and `bun run all`.
 
 | Variable            | Default | Used by                                              |
 | ------------------- | ------- | ---------------------------------------------------- |
@@ -85,6 +90,26 @@ cp .env.example .env
 The defaults work as they are. Change `POSTGRES_PORT` if port 5432 is already used on your machine (for example by a PostgreSQL installed outside Docker).
 
 > **Note:** the user, password and database are only applied the **first** time the database starts. To change them afterwards, you have to delete the database volume (`docker compose down -v`), which deletes its data.
+
+### Server: `server/.env`
+
+`server/.env` is read by the server when it starts, and by Prisma. One value has no default and must be set before the first start:
+
+```bash
+openssl rand -hex 32    # paste the output as BETTER_AUTH_SECRET in server/.env
+```
+
+| Variable                                   | Default                                      | Used for                                                |
+| ------------------------------------------ | -------------------------------------------- | ------------------------------------------------------- |
+| `DATABASE_URL`                             | `postgresql://area:area@127.0.0.1:5432/area` | Connection to the database, by the server and by Prisma |
+| `PORT`                                     | `3000`                                       | Port of the server                                      |
+| `BETTER_AUTH_URL`                          | `http://localhost:3000`                      | Public address of the server, used by authentication    |
+| `BETTER_AUTH_SECRET`                       | _(none)_                                     | Signs the sessions: required                            |
+| `WEB_ORIGIN`                               | `http://localhost:5173`                      | Web client allowed to call the server (CORS)            |
+| `SMTP_URL`, `SMTP_FROM`, `MAILPIT_URL`     | Mailpit on `127.0.0.1`                       | Confirmation emails, caught by Mailpit in local         |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Placeholders                                 | Google sign-in (optional)                               |
+
+The two files must agree: `DATABASE_URL` holds the user, password, port and database of the root `.env`, and the port in `BETTER_AUTH_URL` must be `PORT`. If you change one side, change the other. Setting up Google sign-in and the authentication test are described in the [README](../../README.md#test-authentication).
 
 ---
 
@@ -112,7 +137,17 @@ The root `package.json` provides one script per common action. Run them from the
 | `bun run back`    | Starts the server in watch mode (it restarts on every change)                    |
 | `bun run front`   | Starts the web client in watch mode (the page reloads on every change)           |
 
-For a first start, use `bun run all`. When you only work on one side, start the database once with `bun run db:up`, then `bun run back` or `bun run front` in its own terminal.
+Before the first start, the database needs its tables. Start it, then let Prisma generate its client and apply the committed migrations:
+
+```bash
+bun run db:up
+bun run --filter server db:generate    # generate the Prisma client
+bun run --filter server db:migrate     # apply the committed migrations
+```
+
+Run the last two again after each pull that changes `server/prisma/`. To write a migration yourself, see [Prisma](./tools.md#prisma).
+
+Then use `bun run all`. When you only work on one side, start the database once with `bun run db:up`, then `bun run back` or `bun run front` in its own terminal.
 
 | Part       | Address                                                                             |
 | ---------- | ----------------------------------------------------------------------------------- |
@@ -122,7 +157,7 @@ For a first start, use `bun run all`. When you only work on one side, start the 
 
 Stop the server and the web client with `Ctrl+C`, then the database with `bun run db:down`.
 
-The full delivery stack (`docker compose up --build` with the server, web and mobile images) and the Prisma setup come later. _(planned)_ They will be described in [Tools](./tools.md#docker-compose) and here.
+The full delivery stack (`docker compose up --build` with the server, web and mobile images) comes later. _(planned)_ It will be described in [Tools](./tools.md#docker-compose) and here.
 
 ---
 
@@ -148,6 +183,7 @@ Open <http://localhost:5173> in a browser: the web client page shows. If all of 
 ```bash
 git switch dev && git pull        # start from an up-to-date dev
 bun install                       # if package.json or bun.lock changed
+bun run --filter server db:generate && bun run --filter server db:migrate   # if server/prisma/ changed
 git switch -c feat/<description>  # one branch per change
 bun run all                       # work, commit, push, open a merge request
 archive_branch <branch>           # once the merge request is merged
@@ -157,13 +193,15 @@ archive_branch <branch>           # once the merge request is merged
 
 ## Troubleshooting
 
-| Symptom                                                                | Cause and fix                                                                                                                           |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run db:up` fails with `port is already allocated`                 | Port 5432 is taken, often by a local PostgreSQL. Stop it, or set another `POSTGRES_PORT` in `.env`.                                     |
-| `bun run back` fails with `EADDRINUSE: address already in use :::3000` | A server is already running, maybe in another terminal. Stop it, or start this one with `PORT=3001 bun run back`.                       |
-| `password authentication failed for user "area"`                       | The database volume was created with other credentials. Put them back in `.env`, or reset it with `docker compose down -v` (data loss). |
-| `Cannot find module …` after a pull                                    | A dependency was added. Run `bun install` again.                                                                                        |
-| `permission denied while trying to connect to the Docker daemon`       | See [Dependencies troubleshooting](./dependencies.md#troubleshooting).                                                                  |
+| Symptom                                                                           | Cause and fix                                                                                                                           |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run db:up` fails with `port is already allocated`                            | Port 5432 is taken, often by a local PostgreSQL. Stop it, or set another `POSTGRES_PORT` in `.env`.                                     |
+| `bun run back` fails with `EADDRINUSE: address already in use :::3000`            | A server is already running, maybe in another terminal. Stop it, or start this one with `PORT=3001 bun run back`.                       |
+| `password authentication failed for user "area"`                                  | The database volume was created with other credentials. Put them back in `.env`, or reset it with `docker compose down -v` (data loss). |
+| The server stops at start with `Set PORT …` or `Set DATABASE_URL …`               | `server/.env` is missing or incomplete. Create it from `server/.env.example` ([step 4](#server-serverenv)).                             |
+| `Cannot find module …/generated/prisma/client.js` or `The table … does not exist` | The Prisma client or the migrations are missing. Run `db:generate` and `db:migrate` ([step 6](#6-start-the-stack)).                     |
+| `Cannot find module …` after a pull                                               | A dependency was added. Run `bun install` again.                                                                                        |
+| `permission denied while trying to connect to the Docker daemon`                  | See [Dependencies troubleshooting](./dependencies.md#troubleshooting).                                                                  |
 
 More symptoms related to the tools themselves are in [Dependencies](./dependencies.md#troubleshooting).
 
@@ -175,5 +213,7 @@ More symptoms related to the tools themselves are in [Dependencies](./dependenci
 - [ ] The repository is cloned from `Sebb57/AREA`, and I am on `dev`.
 - [ ] `git config user.name` and `git config user.email` give my name and my GitHub email.
 - [ ] `type archive_branch` says it is a shell function.
-- [ ] `.env` exists and is not tracked (`git status` doesn't show it).
+- [ ] `.env` and `server/.env` exist and are not tracked (`git status` doesn't show them).
+- [ ] `BETTER_AUTH_SECRET` is set in `server/.env`.
+- [ ] `bun run --filter server db:migrate` says the migrations are applied.
 - [ ] `bun run all` starts without error, and the server and web client answer.

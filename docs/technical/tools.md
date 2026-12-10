@@ -28,26 +28,24 @@ For this project you will use the tools listed in [Dependencies](./dependencies.
 
 ## Docker Compose
 
-The subject requires the whole product to be buildable and runnable with Docker Compose: the server and web client must be reachable locally, and the build must produce an installable Android APK. _(planned)_
+The current Compose file runs PostgreSQL and provides Mailpit for local email
+tests. NestJS runs on the host with `bun run back`. Use the same
+`server/.env` for Docker Compose and NestJS so the published database port
+matches `DATABASE_URL`. [Backend setup](../../README.md#run-the-backend-locally)
 
 ```bash
-docker compose up --build          # build images and start the stack (Ctrl+C to stop)
-docker compose up --build -d       # same, in the background
-docker compose ps                  # what is running, and on which ports
-docker compose logs -f server      # follow the logs of one service
-docker compose down                # stop and remove containers
-docker compose down -v             # same, and also delete the database volume (data loss)
-docker compose up -d db            # start only the database, for local dev
+docker compose --env-file server/.env up -d --wait db       # start PostgreSQL and wait for it to be ready
+docker compose --env-file server/.env up -d --wait mailpit  # start the local email inbox when needed
+docker compose --env-file server/.env --profile auth-test ps
 ```
 
-| Service  | Role                        | Local address / artifact |
-| -------- | --------------------------- | ------------------------ |
-| `server` | NestJS API and worker       | _to fill_                |
-| `web`    | React web client            | _to fill_                |
-| `mobile` | Builds the Expo Android APK | _to fill_ (APK path)     |
-| `db`     | PostgreSQL 18               | _to fill_                |
+| Process or service | Role             | Address with the example configuration |
+| ------------------ | ---------------- | -------------------------------------- |
+| `bun run back`     | NestJS API       | `http://localhost:3000`                |
+| `db`               | PostgreSQL 18    | `127.0.0.1:5432`                       |
+| `mailpit`          | Local mail inbox | `http://127.0.0.1:8025`                |
 
-Rebuild (`--build`) whenever you change a `Dockerfile` or a dependency. If something looks stale, `docker compose build --no-cache <service>`.
+The complete Compose stack with the web client and Android APK build is planned.
 
 ---
 
@@ -91,12 +89,19 @@ The root `package.json` also has shortcuts to start the stack for development: `
 
 ## Prisma
 
-The server reads and writes the database through Prisma ORM 7 (see [ORM selection](./selection/orm.md)). _(planned)_ These are the commands you will use, from the server package:
+The server reads and writes the database through Prisma ORM 7 (see [ORM selection](./selection/orm.md)).
+From the repository root, use the server scripts to prepare the local database
+after cloning or pulling schema changes.
+
+```bash
+bun run --filter server db:generate  # generate the Prisma client
+bun run --filter server db:migrate   # apply committed migrations
+```
+
+To author a migration or inspect the database, run these commands from `server/`.
 
 ```bash
 bunx prisma migrate dev --name <change>   # after editing prisma/schema.prisma: writes and applies a migration
-bunx prisma generate                      # regenerates the client (migrate dev doesn't)
-bunx prisma migrate deploy                # applies committed migrations, as the stack does at start
 bunx prisma studio                        # browses the local database
 ```
 
