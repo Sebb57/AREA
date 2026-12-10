@@ -19,8 +19,8 @@ New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools
 | [Front-end selection](./selection/frontend.md)      | React and React Native (Expo) against the other web and mobile options          | Written                  |
 | Architecture                                        | Components, how they talk to each other, back-end layout                        | To write                 |
 | Workflow model                                      | Triggers, conditions, reactions, `{{ node.key }}` references, failure semantics | To write                 |
-| Persistence model                                   | Tables, important data structures, dedup and job queue                          | To write                 |
-| Service discovery                                   | Schema of the endpoint describing services, actions and reactions               | To write                 |
+| [Persistence model](./architecture/Backend/persistence_model.md) | Proposed PostgreSQL tables, relationships, constraints and run history          | Planned                  |
+| [Back-end API routes](./architecture/Backend/backend_api.md) | Initial NestJS API plan for accounts, services, connections, workflows and admin | Planned                 |
 | Additional requirements                             | Selected features, and where each acceptance criterion can be observed          | To write                 |
 | Architecture decisions                              | One record per decision in `decisions/`: alternatives, consequences, revisions  | To write                 |
 
@@ -52,18 +52,17 @@ These choices are final. Each selection document explains the alternatives we co
 
 ## Quick start
 
-```bash
-git clone <repository-url> AREA && cd AREA
-docker compose up --build        # whole stack, as delivered
-```
-
-For local development:
+Follow the [first launch instructions](../../README.md#first-launch) to
+configure `server/.env`, generate the Prisma client and apply migrations.
+For subsequent launches, run these commands from the repository root.
 
 ```bash
-bun install        # install all dependencies
-bun run db         # start the database in Docker
-bun dev            # start in watch mode
+docker compose --env-file server/.env up -d --wait db
+bun run back
 ```
+
+See [local authentication tests](../../README.md#test-authentication) for Mailpit
+and Google sign-in.
 
 ---
 

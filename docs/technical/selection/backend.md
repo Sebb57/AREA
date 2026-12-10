@@ -220,7 +220,7 @@ export class ServiceRegistry {
 
 ### Better Auth
 
-Better Auth handles local and OIDC login. It stores its own tables in PostgreSQL through our Prisma client, so they live in `schema.prisma` and go through the same migrations as ours (see [ORM selection](./orm.md#better-auth)):
+Better Auth handles local and OIDC login. The V1 plan uses its Prisma adapter for users and linked identities, and PostgreSQL-backed `secondaryStorage` for sessions and verification data. [Persistence model](../architecture/Backend/persistence_model.md#accounts-and-sessions) · [ORM selection](./orm.md#better-auth)
 
 ```ts
 // src/auth/auth.ts
@@ -304,12 +304,12 @@ bootstrap();
 
 ### Service connections
 
-Better Auth handles who the user is. What we may do on their behalf, the OAuth2 tokens of each connected service, stays in our own code and table:
+Better Auth handles who the user is. AREA owns the OAuth2 credentials used by hooks and reactions and stores them in an encrypted field on the user's record. [Connection storage](../architecture/Backend/persistence_model.md#services-and-connections)
 
 | Need                                                              | Handled by                 |
 | ----------------------------------------------------------------- | -------------------------- |
 | Username and password, account confirmation, sessions, OIDC login | Better Auth                |
-| Service connections: delegated tokens, encryption, refresh        | Our code and our own table |
+| Service connections and delegated token lifecycle                 | AREA connection module     |
 
 Better Auth's custom refresh function doesn't work with providers added through the Generic OAuth plugin, and we need refresh for every service. Better Auth also serves its own OpenAPI document, separate from ours, so the contract test has to cover both.
 

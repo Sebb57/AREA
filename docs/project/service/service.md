@@ -68,10 +68,13 @@ All services are exposed through `GET /services`, and the web and mobile clients
 
 ### Missing values
 
-The subject requires deterministic behavior. Proposal, to be confirmed with the workflow model:
+The first workflow plan uses these rules:
 
-- a declared key that is missing or `null` at runtime is replaced by an empty string, and a warning is added to the run log;
-- if a required reaction parameter is empty after substitution, the node fails with `MISSING_REQUIRED_PARAM` and the run stops.
+- a declared output that is missing or `null` at runtime becomes an empty string in text parameters and records a run warning
+- if a required reaction parameter is empty after substitution, the node fails with `MISSING_REQUIRED_PARAM` and the run stops
+- a condition with a missing or `null` input records a run warning and takes the false branch
+
+[Workflow format](../../technical/architecture/Backend/backend_api.md#what-a-workflow-contains)
 
 ---
 
@@ -92,7 +95,7 @@ The subject separates two needs:
 
 Sign-in must therefore offer at least Google to meet the OIDC requirement. Better Auth handles it. Signing in with Discord is possible but is OAuth2, not OIDC.
 
-Signing in and connecting a service are separate flows. Sign-in is handled by Better Auth with minimal scopes. Service connections are stored by our code in a `service_connection` table, with the scopes required by the components the user needs. The table itself will be described in the persistence model _(planned)_.
+Signing in and connecting a service are separate flows. Better Auth handles sign-in with identity scopes. AREA stores delegated service connections and their component scopes in an encrypted document on the user's record. [Persistence model](../../technical/architecture/Backend/persistence_model.md#services-and-connections)
 
 ### Token lifecycle
 
@@ -323,8 +326,8 @@ Polling runs every 60 seconds by default, configurable through an environment va
 The subject requires that a hook doesn't treat the same occurrence as a new event forever.
 
 1. Each action defines a dedup key (last column of the action tables).
-2. Before starting a run, the hook inserts `(workflow_id, event_key)` into a `processed_event` table with a unique constraint. If the insert fails, the event was already handled and is ignored, even when two workers see it at the same time.
-3. Each polling hook stores its cursor (`historyId`, `since`, `added_at`, ETag) in `hook_state`, so it resumes from there after a restart.
+2. The hook inserts a queued run into `workflow_run`. A unique constraint on `(workflow_id, event_key)` ensures one run per event for that workflow, even when two workers see it at the same time.
+3. Each polling hook stores its cursor (`historyId`, `since`, `added_at`, ETag) on the workflow row, so it resumes from there after a restart. [Persistence model](../../technical/architecture/Backend/persistence_model.md#hooks-and-run-history)
 4. When a workflow is enabled, its cursor starts at the current time. Earlier events don't trigger anything.
 
 ---
