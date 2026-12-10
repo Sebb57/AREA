@@ -82,8 +82,8 @@ These are the scripts we intend every package to expose, so that the same comman
 | `test`      | Run unit and functional tests                      |
 | `lint`      | Check code style and common mistakes               |
 | `typecheck` | Run the TypeScript compiler without emitting files |
-| `back`      | Start the server workspace in watch mode from the repository root |
-| `db:up`     | Start PostgreSQL with the root Compose configuration |
+
+The root `package.json` also has shortcuts to start the stack for development: `bun run all`, `db:up`, `db:down`, `back` and `front`. They are described in [Setup](./setup.md#6-start-the-stack).
 
 ---
 
