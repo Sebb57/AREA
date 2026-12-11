@@ -1,0 +1,17 @@
+import { createBrowserRouter, Navigate } from "react-router";
+import SignInPage from "./pages/auth/SignInPage";
+import SignUpPage from "./pages/auth/SignUpPage";
+import DashboardLayout from "./pages/dashboard/DashboardLayout";
+import DashboardPage from "./pages/dashboard/DashboardPage";
+
+export const router = createBrowserRouter([
+  { path: "/", element: <Navigate to="/dashboard" replace /> },
+  { path: "/signin", element: <SignInPage /> },
+  { path: "/signup", element: <SignUpPage /> },
+  {
+    path: "/dashboard",
+    element: <DashboardLayout />,
+    children: [{ index: true, element: <DashboardPage /> }],
+  },
+  { path: "*", element: <Navigate to="/" replace /> },
+]);
