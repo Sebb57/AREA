@@ -1,46 +1,24 @@
 # AREA
 
-## Run the backend locally
+## Run the project locally
 
-Run these commands from the repository root with Bun, Node.js and Docker Compose.
-
-### First launch
+Requires Bun, Node.js, OpenSSL and Docker Compose.
 
 ```sh
-test -f server/.env || cp server/.env.example server/.env
-bun install
+bun run setup   # first launch: env files, secret, dependencies, database, migrations
+bun run all     # database, backend and web client
 ```
 
-Set `BETTER_AUTH_SECRET` in `server/.env` to the output of `openssl rand -hex 32`.
-If port `5432` is occupied, set `POSTGRES_PORT` and use the same port in
-`DATABASE_URL` in that file. Keep `PORT` and the local port in `BETTER_AUTH_URL`
-aligned.
+`bun run back` and `bun run front` start one side only. Confirmation emails
+land in Mailpit at http://127.0.0.1:8025.
 
-Start PostgreSQL, generate the Prisma client, then apply the committed
-migrations before starting NestJS.
-
-```sh
-docker compose --env-file server/.env up -d --wait db mailpit
-bun run --filter server db:generate
-bun run --filter server db:migrate
-bun run back
-```
-
-### Daily launch
-
-With dependencies installed and migrations applied, start the database and
-the backend in watch mode.
-
-```sh
-docker compose --env-file server/.env up -d --wait db mailpit
-bun run back
-```
-
-After pulling schema or migration changes, run `db:generate` and `db:migrate`
-again before starting the backend. Restart NestJS after editing `server/.env`.
-
-With the example configuration, `GET http://localhost:3000/api/auth/get-session`
-returns `null` in a browser with no session.
+| Script                   | Effect                                     |
+| ------------------------ | ------------------------------------------ |
+| `bun run db:up`          | Start PostgreSQL and Mailpit               |
+| `bun run db:down`        | Stop them                                  |
+| `bun run db:migrate`     | Apply the migrations                       |
+| `bun run db:migrate:dev` | Create a migration from the Prisma schema  |
+| `bun run db:reset`       | Drop the local database and replay them    |
 
 ### Test authentication
 

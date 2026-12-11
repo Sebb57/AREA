@@ -3,10 +3,18 @@
   "private": true,
   "workspaces": ["server", "web", "packages/*"],
   "scripts": {
-    "db:up": "docker compose --env-file server/.env up -d --wait db mailpit",
-    "db:down": "docker compose down db mailpit",
-    "back": "bun run --filter server dev",
+    "setup": "sh scripts/setup.sh",
+    "db:up": "docker compose --env-file server/.env up -d --wait db mailpit && echo 'Mailpit: http://127.0.0.1:8025'",
+    "db:down": "docker compose --env-file server/.env down db mailpit",
+    "db:generate": "bun run --filter server db:generate",
+    "db:migrate": "bun run --filter server db:migrate",
+    "db:migrate:dev": "bun run --filter server db:migrate:dev",
+    "db:reset": "bun run --filter server db:reset",
+    "back": "bun run db:generate && bun run db:migrate && bun run --filter server dev",
     "front": "bun run --filter web dev",
-    "all": "bun run db:up && bun run --filter server --filter web dev"
+    "all": "bun run db:up && bun run db:generate && bun run db:migrate && bun run --filter server --filter web dev",
+    "build": "bun run db:generate && bun run --filter server --filter web build",
+    "lint": "bun run --filter server --filter web lint",
+    "postinstall": "bun run db:generate"
   }
 }
