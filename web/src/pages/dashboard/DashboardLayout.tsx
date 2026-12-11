@@ -1,5 +1,9 @@
 import { Navigate, Outlet } from "react-router";
+import ThemeToggle from "../../components/ThemeToggle";
+import TopBar from "../../components/TopBar";
 import { authClient } from "../../lib/auth-client";
+import ProfileMenu from "./components/ProfileMenu";
+import "./DashboardLayout.css";
 
 export default function DashboardLayout() {
   const { data: session, isPending } = authClient.useSession();
@@ -12,5 +16,15 @@ export default function DashboardLayout() {
     return <Navigate to="/signin" replace />;
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <TopBar>
+        <ThemeToggle />
+        <ProfileMenu />
+      </TopBar>
+      <main className="dashboard">
+        <Outlet />
+      </main>
+    </>
+  );
 }
