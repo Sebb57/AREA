@@ -2,27 +2,28 @@
 
 This folder is for anyone who builds, runs or extends AREA. It explains how the product is put together and why. Start here, then follow the link to the page you need.
 
-New to the project? Read [Dependencies](./dependencies.md), then [Tools](./tools.md), and you should be able to build and run the stack.
+New to the project? Follow [Setup](./setup.md): it takes you from an empty machine to the stack running, step by step, and links to [Dependencies](./dependencies.md) and [Tools](./tools.md) on the way.
 
 ---
 
 ## Contents
 
-| Page                                                | What you will find                                                              | Status                   |
-| --------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------ |
-| [Dependencies](./dependencies.md)                   | What to install, its role, and how on Linux, macOS and Windows                  | Written                  |
-| [Tools](./tools.md)                                 | Docker Compose, package manager, scripts and Git conventions                    | Written; scripts planned |
-| [Technology selection](./selection/README.md)       | Summary of the choices and the benchmarks they rely on                          | Written                  |
-| [Back-end selection](./selection/backend.md)        | NestJS against Fastify, FastAPI and Go                                          | Written                  |
-| [Persistence selection](./selection/persistence.md) | PostgreSQL against MySQL, MongoDB and SQLite                                    | Written                  |
-| [ORM selection](./selection/orm.md)                 | Prisma against Drizzle, TypeORM and Kysely                                      | Written                  |
-| [Front-end selection](./selection/frontend.md)      | React and React Native (Expo) against the other web and mobile options          | Written                  |
-| Architecture                                        | Components, how they talk to each other, back-end layout                        | To write                 |
-| Workflow model                                      | Triggers, conditions, reactions, `{{ node.key }}` references, failure semantics | To write                 |
-| [Persistence model](./architecture/Backend/persistence_model.md) | Proposed PostgreSQL tables, relationships, constraints and run history          | Planned                  |
-| [Back-end API routes](./architecture/Backend/backend_api.md) | Initial NestJS API plan for accounts, services, connections, workflows and admin | Planned                 |
-| Additional requirements                             | Selected features, and where each acceptance criterion can be observed          | To write                 |
-| Architecture decisions                              | One record per decision in `decisions/`: alternatives, consequences, revisions  | To write                 |
+| Page                                                             | What you will find                                                               | Status                   |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------ |
+| [Setup](./setup.md)                                              | Step by step: install, clone, configure, start the stack and check it works      | Written                  |
+| [Dependencies](./dependencies.md)                                | What to install, its role, and how on Linux, macOS and Windows                   | Written                  |
+| [Tools](./tools.md)                                              | Docker Compose, package manager, scripts and Git conventions                     | Written; scripts planned |
+| [Technology selection](./selection/README.md)                    | Summary of the choices and the benchmarks they rely on                           | Written                  |
+| [Back-end selection](./selection/backend.md)                     | NestJS against Fastify, FastAPI and Go                                           | Written                  |
+| [Persistence selection](./selection/persistence.md)              | PostgreSQL against MySQL, MongoDB and SQLite                                     | Written                  |
+| [ORM selection](./selection/orm.md)                              | Prisma against Drizzle, TypeORM and Kysely                                       | Written                  |
+| [Front-end selection](./selection/frontend.md)                   | React and React Native (Expo) against the other web and mobile options           | Written                  |
+| Architecture                                                     | Components, how they talk to each other, back-end layout                         | To write                 |
+| Workflow model                                                   | Triggers, conditions, reactions, `{{ node.key }}` references, failure semantics  | To write                 |
+| [Persistence model](./architecture/Backend/persistence_model.md) | Proposed PostgreSQL tables, relationships, constraints and run history           | Planned                  |
+| [Back-end API routes](./architecture/Backend/backend_api.md)     | Initial NestJS API plan for accounts, services, connections, workflows and admin | Planned                  |
+| Additional requirements                                          | Selected features, and where each acceptance criterion can be observed           | To write                 |
+| Architecture decisions                                           | One record per decision in `decisions/`: alternatives, consequences, revisions   | To write                 |
 
 The pages marked _To write_ come next. Add each one to this folder and link it here when it exists.
 
@@ -52,17 +53,18 @@ These choices are final. Each selection document explains the alternatives we co
 
 ## Quick start
 
-Follow the [first launch instructions](../../README.md#first-launch) to
-configure `server/.env`, generate the Prisma client and apply migrations.
-For subsequent launches, run these commands from the repository root.
-
 ```bash
-docker compose --env-file server/.env up -d --wait db
-bun run back
+git clone git@github.com:Sebb57/AREA.git && cd AREA
+cp .env.example .env                   # database settings, never committed
+cp server/.env.example server/.env     # server settings: set BETTER_AUTH_SECRET (openssl rand -hex 32)
+bun install                            # install all dependencies
+bun run db:up                          # start the database
+bun run --filter server db:generate    # generate the Prisma client
+bun run --filter server db:migrate     # apply the committed migrations
+bun run all                            # database, then server (:3000) and web client (:5173) in watch mode
 ```
 
-See [local authentication tests](../../README.md#test-authentication) for Mailpit
-and Google sign-in.
+The full stack as delivered (`docker compose up --build`) is _(planned)_: today `compose.yaml` only holds the database and Mailpit. Details, other scripts and troubleshooting are in [Setup](./setup.md). To test sign-up, email confirmation and Google sign-in, see [local authentication tests](../../README.md#test-authentication).
 
 ---
 
