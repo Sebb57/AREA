@@ -1,5 +1,8 @@
 import { Navigate, Outlet } from "react-router";
+import ThemeToggle from "../../components/ThemeToggle";
+import TopBar from "../../components/TopBar";
 import { authClient } from "../../lib/auth-client";
+import "./AuthLayout.css";
 
 export default function AuthLayout() {
   const { data: session, isPending } = authClient.useSession();
@@ -13,8 +16,15 @@ export default function AuthLayout() {
   }
 
   return (
-    <main>
-      <Outlet />
-    </main>
+    <>
+      <TopBar>
+        <ThemeToggle />
+      </TopBar>
+      <main className="auth">
+        <div className="auth__card">
+          <Outlet />
+        </div>
+      </main>
+    </>
   );
 }

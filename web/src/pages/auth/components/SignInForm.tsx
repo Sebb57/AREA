@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
+import Button from "../../../components/Button";
 import { authClient } from "../../../lib/auth-client";
 import FormField from "./FormField";
 
@@ -28,10 +29,14 @@ export default function SignInForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h1>Sign in</h1>
+    <form className="auth__form" onSubmit={handleSubmit}>
+      <h1 className="auth__title">Sign in</h1>
 
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
 
       <FormField
         label="Username"
@@ -53,9 +58,9 @@ export default function SignInForm() {
         required
       />
 
-      <button type="submit" disabled={isLoading}>
+      <Button type="submit" disabled={isLoading}>
         {isLoading ? "Signing in..." : "Sign in"}
-      </button>
+      </Button>
     </form>
   );
 }

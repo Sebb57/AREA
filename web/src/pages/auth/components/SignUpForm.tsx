@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import Button from "../../../components/Button";
 import { authClient } from "../../../lib/auth-client";
 import FormField from "./FormField";
 
@@ -38,18 +39,22 @@ export default function SignUpForm() {
 
   if (isSent) {
     return (
-      <section>
-        <h1>Check your inbox</h1>
+      <section className="auth__notice">
+        <h1 className="auth__title">Check your inbox</h1>
         <p>We sent a confirmation link to {email}.</p>
       </section>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <h1>Create account</h1>
+    <form className="auth__form" onSubmit={handleSubmit}>
+      <h1 className="auth__title">Create account</h1>
 
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
 
       <FormField
         label="Username"
@@ -81,9 +86,9 @@ export default function SignUpForm() {
         required
       />
 
-      <button type="submit" disabled={isLoading}>
+      <Button type="submit" disabled={isLoading}>
         {isLoading ? "Creating account..." : "Sign up"}
-      </button>
+      </Button>
     </form>
   );
 }
