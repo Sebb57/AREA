@@ -15,7 +15,13 @@ export default function SignUpForm() {
     setError(null);
 
     await authClient.signUp.email(
-      { username, email, password, name: username },
+      {
+        username,
+        email,
+        password,
+        name: username,
+        callbackURL: `${window.location.origin}/signin`,
+      },
       {
         onRequest: () => setIsLoading(true),
         onSuccess: () => {
