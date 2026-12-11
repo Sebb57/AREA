@@ -3,8 +3,8 @@
   "private": true,
   "workspaces": ["server", "web", "packages/*"],
   "scripts": {
-    "db:up": "docker compose up -d --wait db",
-    "db:down": "docker compose down db",
+    "db:up": "docker compose --env-file server/.env up -d --wait db mailpit",
+    "db:down": "docker compose down db mailpit",
     "back": "bun run --filter server dev",
     "front": "bun run --filter web dev",
     "all": "bun run db:up && bun run --filter server --filter web dev"

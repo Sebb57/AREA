@@ -20,7 +20,7 @@ Start PostgreSQL, generate the Prisma client, then apply the committed
 migrations before starting NestJS.
 
 ```sh
-docker compose --env-file server/.env up -d --wait db
+docker compose --env-file server/.env up -d --wait db mailpit
 bun run --filter server db:generate
 bun run --filter server db:migrate
 bun run back
@@ -32,7 +32,7 @@ With dependencies installed and migrations applied, start the database and
 the backend in watch mode.
 
 ```sh
-docker compose --env-file server/.env up -d --wait db
+docker compose --env-file server/.env up -d --wait db mailpit
 bun run back
 ```
 
@@ -44,12 +44,12 @@ returns `null` in a browser with no session.
 
 ### Test authentication
 
-With the backend running, start Mailpit and run the test in another terminal.
-The test creates an account, confirms its email, and checks session creation
-and revocation.
+Sign-up sends a confirmation email, and sign-in is refused until the address
+is confirmed, so Mailpit must run alongside the database. With the backend
+running, run the test in another terminal. The test creates an account,
+confirms its email, and checks session creation and revocation.
 
 ```sh
-docker compose --env-file server/.env up -d --wait mailpit
 bun run --filter server test:auth
 ```
 
