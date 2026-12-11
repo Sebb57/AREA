@@ -1,5 +1,5 @@
-.google-button button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.google-button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }

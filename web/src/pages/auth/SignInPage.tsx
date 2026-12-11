@@ -6,8 +6,9 @@ export default function SignInPage() {
   return (
     <>
       <SignInForm />
+      <p className="auth__divider">or</p>
       <GoogleButton label="Sign in with Google" />
-      <p>
+      <p className="auth__footer">
         New here? <Link to="/signup">Create an account</Link>
       </p>
     </>

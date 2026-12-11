@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Button from "../../../components/Button";
 import { authClient } from "../../../lib/auth-client";
 import "./GoogleButton.css";
 
@@ -31,12 +32,16 @@ export default function GoogleButton({ label }: GoogleButtonProps) {
 
   return (
     <div className="google-button">
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="auth__error" role="alert">
+          {error}
+        </p>
+      )}
 
-      <button type="button" onClick={handleClick} disabled={isLoading}>
+      <Button variant="secondary" onClick={handleClick} disabled={isLoading}>
         <GoogleIcon />
         {isLoading ? "Redirecting to Google..." : label}
-      </button>
+      </Button>
     </div>
   );
 }
