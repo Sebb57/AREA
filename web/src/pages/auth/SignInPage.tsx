@@ -1,12 +1,12 @@
 import { Link } from "react-router";
+import SignInForm from "./components/SignInForm";
 
 export default function SignInPage() {
   return (
     <>
-      <h1>Sign in</h1>
-      {/* TODO: <SignInForm /> */}
+      <SignInForm />
       <p>
-        No account? <Link to="/signup">Sign up</Link>
+        New here? <Link to="/signup">Create an account</Link>
       </p>
     </>
   );
