@@ -6,7 +6,7 @@ import { App } from 'supertest/types.js';
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     vi.stubEnv(
       'DATABASE_URL',
       'postgresql://test:test@localhost:5432/area_test',
@@ -40,8 +40,11 @@ describe('AppController (e2e)', () => {
     await client.post('/api/auth/admin/ban-user').expect(404);
   });
 
-  afterEach(async () => {
-    await app.close();
-    vi.unstubAllEnvs();
+  afterAll(async () => {
+    try {
+      await app?.close();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

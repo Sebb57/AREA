@@ -16,7 +16,11 @@ assert.ok(
   'Use a local AREA API',
 );
 
-async function auth(path, status, { body, cookie } = {}) {
+async function auth(
+  path: string,
+  status: number,
+  { body, cookie }: { body?: Record<string, unknown>; cookie?: string } = {},
+) {
   const headers = new Headers({ origin: api.origin });
   if (body) headers.set('content-type', 'application/json');
   if (cookie) headers.set('cookie', cookie);
@@ -36,7 +40,7 @@ async function auth(path, status, { body, cookie } = {}) {
   return response;
 }
 
-async function mailpitJson(mailpit, path) {
+async function mailpitJson<T>(mailpit: URL, path: string): Promise<T> {
   const response = await fetch(new URL(path, mailpit), {
     signal: AbortSignal.timeout(5000),
   });
@@ -44,13 +48,20 @@ async function mailpitJson(mailpit, path) {
   return response.json();
 }
 
-async function confirmationLink(mailpit, email) {
-  const query = new URLSearchParams({ query: `to:"${email}"`, limit: '1' });
+async function confirmationEmail(
+  mailpit: URL,
+  email: string,
+  previousId?: string,
+) {
+  const query = new URLSearchParams({ query: `to:"${email}"`, limit: '2' });
   for (let attempt = 0; attempt < 20; attempt++) {
-    const inbox = await mailpitJson(mailpit, `/api/v1/search?${query}`);
-    const message = inbox.messages?.[0];
+    const inbox = await mailpitJson<{ messages?: { ID: string }[] }>(
+      mailpit,
+      `/api/v1/search?${query}`,
+    );
+    const message = inbox.messages?.find(({ ID }) => ID !== previousId);
     if (message) {
-      const { Text } = await mailpitJson(
+      const { Text } = await mailpitJson<{ Text?: string }>(
         mailpit,
         `/api/v1/message/${encodeURIComponent(message.ID)}`,
       );
@@ -58,11 +69,14 @@ async function confirmationLink(mailpit, email) {
         /https?:\/\/[^\s]+\/api\/auth\/verify-email\?[^\s]+/,
       )?.[0];
       assert.ok(link, 'The email must contain a confirmation link');
-      return new URL(link);
+      return { id: message.ID, link: new URL(link) };
     }
     await wait(500);
   }
-  throw new Error(`No confirmation email received for ${email}`);
+  const description = previousId
+    ? 'a new confirmation email'
+    : 'a confirmation email';
+  throw new Error(`Mailpit did not receive ${description} for ${email}`);
 }
 
 async function testLocalAuth() {
@@ -86,10 +100,10 @@ async function testLocalAuth() {
     },
   });
   assert.equal((await signup.json()).token, null);
+  const firstEmail = await confirmationEmail(mailpit, email);
   await auth('/sign-in/username', 403, { body: credentials });
-  console.log('PASS registration and unconfirmed sign-in');
 
-  const link = await confirmationLink(mailpit, email);
+  const { link } = await confirmationEmail(mailpit, email, firstEmail.id);
   assert.equal(
     link.origin,
     api.origin,
@@ -105,22 +119,17 @@ async function testLocalAuth() {
   const { user } = await (await auth('/get-session', 200, { cookie })).json();
   assert.equal(user.username, username);
   assert.equal(user.emailVerified, true);
-  console.log('PASS email confirmation, sign-in and session lookup');
+  assert.equal(Object.hasOwn(user, 'serviceConnectionsEnvelope'), false);
 
   await auth('/sign-out', 200, { body: {}, cookie });
   assert.equal(
     await (await auth('/get-session', 200, { cookie })).json(),
     null,
   );
-  console.log('PASS sign-out and session revocation');
   console.log(`Test account: ${email}`);
 }
 
 async function testGoogleAuth() {
-  assert.ok(
-    GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET,
-    'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env and restart the backend',
-  );
   const social = await auth('/sign-in/social', 200, {
     body: {
       provider: 'google',
@@ -147,18 +156,37 @@ async function testGoogleAuth() {
   const query = new URLSearchParams({ authorizationURL: google.href });
   const proxy = await auth(`/expo-authorization-proxy?${query}`, 302);
   assert.equal(proxy.headers.get('location'), google.href);
-  console.log('PASS Google authorization and Expo proxy redirect');
 }
 
-if (process.argv.includes('--google')) {
-  await testGoogleAuth();
-} else {
-  await testLocalAuth();
-  if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
-    await testGoogleAuth();
-  } else {
-    console.log(
-      'SKIP Google authorization and Expo proxy (Google credentials are unset)',
+const googleConfigured = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+
+if (import.meta.main) {
+  const googleOnly = process.argv.includes('--google');
+  if (googleOnly) {
+    assert.ok(
+      googleConfigured,
+      'Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in server/.env and restart the backend',
     );
   }
+  const { startVitest } = await import('vitest/node');
+  await startVitest('test', [], {
+    config: false,
+    include: ['test/auth-smoke.spec.ts'],
+    run: true,
+    testNamePattern: googleOnly ? /Google/ : undefined,
+  });
+} else {
+  const { describe, it } = await import('vitest');
+  describe('Authentication smoke tests', () => {
+    it(
+      'sends and resends confirmation email, signs in and revokes the session',
+      testLocalAuth,
+      30_000,
+    );
+    it.skipIf(!googleConfigured)(
+      'starts Google authorization and redirects via the Expo proxy',
+      testGoogleAuth,
+      20_000,
+    );
+  });
 }
