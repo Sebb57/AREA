@@ -1,6 +1,7 @@
 import {
   ConflictException,
   HttpStatus,
+  NotFoundException,
   RequestMethod,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -11,6 +12,8 @@ import {
 } from '@nestjs/common/constants';
 import { Test, type TestingModule } from '@nestjs/testing';
 import type { UserSession } from '@thallesp/nestjs-better-auth';
+import { RunsController } from '../src/runs/runs.controller.js';
+import { RunsService } from '../src/runs/runs.service.js';
 import { WorkflowsController } from '../src/workflows/workflows.controller.js';
 import { WorkflowsService } from '../src/workflows/workflows.service.js';
 
@@ -51,16 +54,22 @@ describe('Workflow routes', () => {
     update: vi.fn(),
     remove: vi.fn(),
   };
+  const runs = { list: vi.fn() };
   let module: TestingModule;
   let workflowController: WorkflowsController;
+  let runsController: RunsController;
 
   beforeEach(async () => {
     vi.resetAllMocks();
     module = await Test.createTestingModule({
-      controllers: [WorkflowsController],
-      providers: [{ provide: WorkflowsService, useValue: workflows }],
+      controllers: [WorkflowsController, RunsController],
+      providers: [
+        { provide: WorkflowsService, useValue: workflows },
+        { provide: RunsService, useValue: runs },
+      ],
     }).compile();
     workflowController = module.get(WorkflowsController);
+    runsController = module.get(RunsController);
   });
 
   afterEach(async () => {
@@ -87,6 +96,12 @@ describe('Workflow routes', () => {
       WorkflowsController,
       'remove',
       RequestMethod.DELETE,
+    ],
+    [
+      'GET /workflows/:workflowId/runs',
+      RunsController,
+      'list',
+      RequestMethod.GET,
     ],
   ] as const)(
     'maps %s to the expected handler',
@@ -158,6 +173,12 @@ describe('Workflow routes', () => {
     );
   });
 
+  it('returns an empty history for a workflow with no runs', async () => {
+    runs.list.mockResolvedValue([]);
+    await expect(runsController.list(session, workflowId)).resolves.toEqual([]);
+    expect(runs.list).toHaveBeenCalledWith(session.user.id, workflowId);
+  });
+
   it('preserves the error for an invalid definition', async () => {
     const error = new UnprocessableEntityException({
       code: 'INVALID_WORKFLOW',
@@ -174,5 +195,11 @@ describe('Workflow routes', () => {
     await expect(
       workflowController.update(session, workflowId, { enabled: true }),
     ).rejects.toBe(error);
+  });
+
+  it('preserves the error when the history is unavailable to the user', async () => {
+    const error = new NotFoundException();
+    runs.list.mockRejectedValue(error);
+    await expect(runsController.list(session, workflowId)).rejects.toBe(error);
   });
 });
