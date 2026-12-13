@@ -1,8 +1,6 @@
 # Back-end API routes
 
-This document covers the AREA authentication API and the planned routes for service discovery and connections, workflow management, run history and administration. The first end-to-end workflow uses GitHub and Discord. [Epitech subject](../../../project/area-project.pdf) · [Service catalogue and examples](../../../project/service/service.md)
-
-See the [persistence model](./persistence_model.md) for the proposed PostgreSQL schema behind these routes.
+The API covers authentication, workflows and run history. Services, connections and administration are planned. [Epitech subject](../../../project/area-project.pdf) · [Service catalogue](../../../project/service/service.md) · [Persistence model](./persistence_model.md)
 
 **Contents**
 
@@ -19,9 +17,9 @@ See the [persistence model](./persistence_model.md) for the proposed PostgreSQL 
 
 ## Authentication
 
-Mount Better Auth at `/api/auth` with `@thallesp/nestjs-better-auth`. The connector added NestJS 12 support in `2.8.0`. Start with the project's Express adapter, disable Nest's built-in body parser and let the auth module configure parsing. Its global guard returns `401` on protected routes when the session is missing or invalid. Use the session user ID for ownership checks and return `404` for resources belonging to another user. [Server dependencies](../../../../server/package.json) · [Connector v2.8.0 release](https://github.com/ThallesP/nestjs-better-auth/releases/tag/v2.8.0) · [Better Auth NestJS integration](https://better-auth.com/docs/integrations/nestjs)
+Better Auth mounts at `/api/auth` and configures body parsing. Protected routes return `401` for missing or invalid sessions and `404` for resources owned by another user. [Auth module](../../../../server/src/auth/auth.module.ts) · [Better Auth NestJS integration](https://better-auth.com/docs/integrations/nestjs)
 
-Enable `username({ displayUsername: false })` with `emailAndPassword.enabled` and `emailAndPassword.requireEmailVerification`. Match the option on the client with `usernameClient({ displayUsername: false })`. Require `username` on local registration, configure `sendVerificationEmail`, and send confirmation on signup and on sign-in attempts with valid credentials for an unverified account. Configure the built-in Google provider under `socialProviders.google` for OIDC, with the public API origin as the Better Auth base URL and the server callback registered at Google. Apply Better Auth's trusted-origin checks to return URLs. [Username plugin](https://better-auth.com/docs/plugins/username#disable-display-username) · [Email verification](https://better-auth.com/docs/concepts/email) · [Google provider](https://better-auth.com/docs/authentication/google)
+Use `usernameClient({ displayUsername: false })` to match the server. Confirmation emails are sent at signup and when an unverified user signs in with valid credentials. Google sign-in requires both credentials and a registered callback URL. [Username plugin](https://better-auth.com/docs/plugins/username#disable-display-username) · [Authentication setup](../../../../README.md#test-authentication)
 
 | Method and path | Access | Usage and expected result |
 | --- | --- | --- |
@@ -30,13 +28,11 @@ Enable `username({ displayUsername: false })` with `emailAndPassword.enabled` an
 | `POST /api/auth/sign-in/username` | Public | Submit `username` and `password`. `200` sets the AREA session cookie, `401` means invalid credentials, and `403` covers an unverified address. |
 | `POST /api/auth/sign-in/social` | Public | Submit `provider: "google"` and the desired `callbackURL`. The Better Auth client opens Google's authorization URL. |
 | `GET /api/auth/expo-authorization-proxy` | Android system browser | The Better Auth Expo client opens this route automatically for browser-based Google sign-in. The server-side `expo()` plugin hands the OAuth flow to the system browser and redirects it to Google. |
-| `GET /api/auth/callback/google` | Google redirect | Better Auth handles the browser callback, establishes the AREA session and redirects the user to the configured client. |
+| `GET /api/auth/callback/google` | Google redirect | Better Auth handles the browser callback, creates an AREA account for a new email address, establishes the session and redirects the user to the configured client. |
 | `GET /api/auth/get-session` | Public | `200` returns the current user and session, or `null` when the request has no valid session. |
 | `POST /api/auth/sign-out` | Session if present | `200` ends the current session and clears its cookie. |
 
-Use the Better Auth client for session handling. The persistence plan stores session and verification data through Better Auth's PostgreSQL-backed `secondaryStorage` adapter. Use compatible, patched versions of `better-auth` and `@better-auth/expo` for the Expo proxy. In the 1.7 line the proxy fix starts at `1.7.16`. On the web, send credentials on cross-origin requests and allow the configured web origin with credentials in NestJS. On Android, include the cookie returned by `authClient.getCookie()` on protected requests made outside the auth client. Verify the browser-to-app callback and a subsequent authenticated request against NestJS. [Accounts and sessions](./persistence_model.md#accounts-and-sessions) · [Better Auth Expo integration](https://better-auth.com/docs/integrations/expo) · [Expo proxy route source](https://github.com/better-auth/better-auth/blob/main/packages/expo/src/routes.ts) · [Proxy patch advisory](https://github.com/better-auth/better-auth/security/advisories/GHSA-4wq4-2ppv-q3hg) · [NestJS CORS](https://docs.nestjs.com/security/cors)
-
-The Nest CLI generated the authentication module. The Better Auth connector mounts the eight routes above and provides the session guard. Google sign-in is enabled when both Google credentials are configured. [Auth module](../../../../server/src/auth/auth.module.ts) · [Local backend setup](../../../../README.md#run-the-backend-locally)
+Browser requests must send credentials from the configured web origin. Android requests outside the auth client must include the cookie from `authClient.getCookie()`. Keep `better-auth` and `@better-auth/expo` on compatible patched versions. [NestJS CORS](https://docs.nestjs.com/security/cors) · [Expo integration](https://better-auth.com/docs/integrations/expo) · [Proxy patch advisory](https://github.com/better-auth/better-auth/security/advisories/GHSA-4wq4-2ppv-q3hg)
 
 ## Services and connections
 
@@ -70,7 +66,7 @@ The first workflow uses `github.issue_opened`, `github.add_label` and `discord.s
 
 ## Workflows and runs
 
-A workflow is a saved automation. A run is one execution of that automation after a matching event. For example, a workflow can send a Discord message whenever an issue labelled `bug` opens in `team/app`. Two matching issues create two runs in the history of the same workflow.
+A workflow defines an automation. Each matching event can create one run.
 
 ### Routes
 
@@ -83,11 +79,13 @@ A workflow is a saved automation. A run is one execution of that automation afte
 | `DELETE /workflows/:workflowId` | Owner | `204` removes the workflow and stops scheduling new runs for it. |
 | `GET /workflows/:workflowId/runs` | Owner | `200` returns the latest 20 runs, newest first. Each run has a stable opaque `id`, `status` and `createdAt`. It includes `finishedAt` when complete, the condition branch when evaluated, and the outcomes of attempted reactions with component IDs and statuses. Warnings and failures use public codes and identify the affected node when applicable. |
 
+**Current implementation.** Connection ownership checks and the worker are planned. Activation currently returns `409 WORKFLOW_BLOCKED` with reason `CONNECTION_UNAVAILABLE`.
+
 ### What a workflow contains
 
-The proposed `graph` format has one `trigger` and an ordered `steps` array with at least one reaction in the workflow. A trigger selects the Action to listen for. Each reaction selects a REAction to perform. Both identify a catalogue entry with `componentId`, the user's service connection with `connectionId`, and the settings for this node in `params`. The smallest AREA has one trigger and one reaction. [Workflow requirements](../../../project/area-project.pdf) · [Component definitions](../../../project/service/service.md#component-definition)
+`graph` contains one `trigger` and ordered `steps` with at least one reaction. A trigger or reaction specifies its `componentId`, `connectionId` and `params`. [Workflow requirements](../../../project/area-project.pdf) · [Component definitions](../../../project/service/service.md#component-definition)
 
-On save, the API checks the structure, component parameters, connection ownership and data references. In the example below, `trigger` is the GitHub node's ID, and `title` and `url` are outputs declared by `github.issue_opened`. The worker fills in those values for each event. A reference to an undeclared output such as `{{ trigger.channel_id }}` returns `422 INVALID_WORKFLOW` with the path to the field that contains it. [GitHub action outputs](../../../project/service/service.md#actions-1)
+On save, the API validates the graph, component parameters and output references. Invalid values return `422 INVALID_WORKFLOW` with the field path. [GitHub action outputs](../../../project/service/service.md#actions-1)
 
 This example body for `POST /workflows` uses an existing GitHub connection and Discord connection.
 
@@ -118,9 +116,9 @@ This example body for `POST /workflows` uses an existing GitHub connection and D
 }
 ```
 
-A workflow can also have one optional condition. It appears as the final step, with a `predicate` and two reaction lists, `whenTrue` and `whenFalse`. Each run follows one branch and ends when that branch finishes. Either list may be empty if the workflow contains at least one reaction overall. For example, check whether `{{ trigger.labels }}` contains `critical`. The true branch sends a message to `#urgent` and adds the `triage` label. The false branch sends a message to `#bugs`. [Bug triage example](../../../project/service/service.md#bug-triage)
+A workflow can end with one condition containing a `predicate` and two reaction lists, `whenTrue` and `whenFalse`. The run follows one branch. Either list may be empty if the workflow contains at least one reaction. [Bug triage example](../../../project/service/service.md#bug-triage)
 
-References may use outputs declared by the trigger or by a reaction that runs earlier on the same execution path. A declared output that is missing or `null` at runtime becomes an empty string in text parameters and records a warning. If a required parameter is then empty, the reaction fails with `MISSING_REQUIRED_PARAM` and the run stops. A condition with a missing or `null` input records a warning and takes the false branch. Substitution treats values as data. [Missing value rules](../../../project/service/service.md#missing-values)
+References may use outputs from the trigger or an earlier reaction on the same execution path. See the [runtime rules for missing outputs](../../../project/service/service.md#missing-values).
 
 ### From saving to execution
 
@@ -172,6 +170,15 @@ server/src/
 ├── auth/
 │   ├── auth.module.ts                    (GET, POST) authentication routes under /api/auth
 │   └── auth.ts                           Better Auth configuration
+├── workflows/
+│   ├── workflows.module.ts
+│   ├── workflows.service.ts
+│   ├── workflow-graph.ts                 Workflow definition validation
+│   └── workflows.controller.ts           (GET, POST, PATCH, DELETE) /workflows and /workflows/:workflowId
+├── runs/
+│   ├── runs.module.ts
+│   ├── runs.service.ts
+│   └── runs.controller.ts                (GET) /workflows/:workflowId/runs
 ├── modules/
 │   ├── services/
 │   │   ├── services.module.ts
@@ -180,14 +187,6 @@ server/src/
 │   │   ├── connections.module.ts
 │   │   ├── connections.service.ts
 │   │   └── connections.controller.ts     (GET, POST, DELETE) /connections and /services/:serviceId/connections
-│   ├── workflows/
-│   │   ├── workflows.module.ts
-│   │   ├── workflows.service.ts
-│   │   └── workflows.controller.ts       (GET, POST, PATCH, DELETE) /workflows and /workflows/:workflowId
-│   ├── runs/
-│   │   ├── runs.module.ts
-│   │   ├── runs.service.ts
-│   │   └── runs.controller.ts            (GET) /workflows/:workflowId/runs
 │   └── admin/
 │       ├── admin.module.ts
 │       ├── admin.service.ts

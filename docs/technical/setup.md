@@ -1,6 +1,6 @@
 # Setup
 
-This page takes you from an empty machine to the AREA stack running locally, in order. Each step links to the page that explains it in detail; follow this one first, and come back to the others when you need them.
+Follow these steps to run AREA from a fresh clone.
 
 **Contents:**
 
@@ -11,9 +11,7 @@ This page takes you from an empty machine to the AREA stack running locally, in 
 - [5. Install the dependencies](#5-install-the-dependencies)
 - [6. Start the stack](#6-start-the-stack)
 - [7. Check that everything works](#7-check-that-everything-works)
-- [Day to day](#day-to-day)
 - [Troubleshooting](#troubleshooting)
-- [Checklist](#checklist)
 
 ---
 
@@ -52,18 +50,14 @@ If `git clone` answers `Permission denied (publickey)`, your SSH key isn't on yo
 
 ## 3. Configure Git
 
-Commits must carry your name and the email of your GitHub account, so they are counted as yours (the history supports each member's [contribution](../methodology/git.md#why-it-matters)):
+Set your name and GitHub email for this repository before committing.
 
 ```bash
 git config user.name  "Firstname Lastname"
 git config user.email "you@example.com"     # an email linked to your GitHub account
 ```
 
-Without `--global`, this only applies to this repository, which is useful if you use another identity elsewhere.
-
-Then install the `archive_branch` shell function, which cleans up your branches once they are merged: copy it from [Archiving a merged branch](../methodology/branch_archive.md#install-the-archive_branch-function) into your `~/.zshrc` or `~/.bashrc`, and open a new terminal.
-
-Before your first change, read [Git](../methodology/git.md) (branch names, commit messages) and [Merge requests](../methodology/merge_request.md).
+See [Git](../methodology/git.md) and [Merge requests](../methodology/merge_request.md) for the contribution workflow.
 
 ---
 
@@ -121,8 +115,6 @@ From the repository root, once after cloning and again after each pull that chan
 bun install
 ```
 
-This installs the dependencies of every package of the workspace (`server`, `web`, `packages/*`) from `bun.lock`, so everyone gets exactly the same versions. Use only bun in this repository, never `npm`, `yarn` or `pnpm` (see [Package manager](./tools.md#package-manager)).
-
 ---
 
 ## 6. Start the stack
@@ -149,6 +141,8 @@ Run the last two again after each pull that changes `server/prisma/`. To write a
 
 Then use `bun run all`. When you only work on one side, start the database once with `bun run db:up`, then `bun run back` or `bun run front` in its own terminal.
 
+For local confirmation emails, run `docker compose up -d --wait mailpit`.
+
 | Part       | Address                                                                             |
 | ---------- | ----------------------------------------------------------------------------------- |
 | Server     | <http://localhost:3000>                                                             |
@@ -156,8 +150,6 @@ Then use `bun run all`. When you only work on one side, start the database once 
 | Database   | `localhost:5432` (or your `POSTGRES_PORT`), user, password and database from `.env` |
 
 Stop the server and the web client with `Ctrl+C`, then the database with `bun run db:down`.
-
-The full delivery stack (`docker compose up --build` with the server, web and mobile images) comes later. _(planned)_ It will be described in [Tools](./tools.md#docker-compose) and here.
 
 ---
 
@@ -174,20 +166,7 @@ bun run --filter server lint            # server linter
 bun run --filter web lint               # web client linter
 ```
 
-Open <http://localhost:5173> in a browser: the web client page shows. If all of this works, you are ready to [create your first branch](../methodology/git.md#workflow-at-a-glance).
-
----
-
-## Day to day
-
-```bash
-git switch dev && git pull        # start from an up-to-date dev
-bun install                       # if package.json or bun.lock changed
-bun run --filter server db:generate && bun run --filter server db:migrate   # if server/prisma/ changed
-git switch -c feat/<description>  # one branch per change
-bun run all                       # work, commit, push, open a merge request
-archive_branch <branch>           # once the merge request is merged
-```
+Open <http://localhost:5173> to check that the web client loads.
 
 ---
 
@@ -195,8 +174,8 @@ archive_branch <branch>           # once the merge request is merged
 
 | Symptom                                                                           | Cause and fix                                                                                                                           |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run db:up` fails with `port is already allocated`                            | Port 5432 is taken, often by a local PostgreSQL. Stop it, or set another `POSTGRES_PORT` in `.env`.                                     |
-| `bun run back` fails with `EADDRINUSE: address already in use :::3000`            | A server is already running, maybe in another terminal. Stop it, or start this one with `PORT=3001 bun run back`.                       |
+| `bun run db:up` fails with `port is already allocated`                            | Free port 5432 or update `POSTGRES_PORT` in `.env` and `DATABASE_URL` in `server/.env`. |
+| `bun run back` fails with `EADDRINUSE: address already in use :::3000`            | Free port 3000 or update `PORT` and `BETTER_AUTH_URL` in `server/.env`. |
 | `password authentication failed for user "area"`                                  | The database volume was created with other credentials. Put them back in `.env`, or reset it with `docker compose down -v` (data loss). |
 | The server stops at start with `Set PORT …` or `Set DATABASE_URL …`               | `server/.env` is missing or incomplete. Create it from `server/.env.example` ([step 4](#server-serverenv)).                             |
 | `Cannot find module …/generated/prisma/client.js` or `The table … does not exist` | The Prisma client or the migrations are missing. Run `db:generate` and `db:migrate` ([step 6](#6-start-the-stack)).                     |
@@ -204,16 +183,3 @@ archive_branch <branch>           # once the merge request is merged
 | `permission denied while trying to connect to the Docker daemon`                  | See [Dependencies troubleshooting](./dependencies.md#troubleshooting).                                                                  |
 
 More symptoms related to the tools themselves are in [Dependencies](./dependencies.md#troubleshooting).
-
----
-
-## Checklist
-
-- [ ] Every command of [step 1](#1-install-the-tools) prints a version.
-- [ ] The repository is cloned from `Sebb57/AREA`, and I am on `dev`.
-- [ ] `git config user.name` and `git config user.email` give my name and my GitHub email.
-- [ ] `type archive_branch` says it is a shell function.
-- [ ] `.env` and `server/.env` exist and are not tracked (`git status` doesn't show them).
-- [ ] `BETTER_AUTH_SECRET` is set in `server/.env`.
-- [ ] `bun run --filter server db:migrate` says the migrations are applied.
-- [ ] `bun run all` starts without error, and the server and web client answer.
