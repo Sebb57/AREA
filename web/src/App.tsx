@@ -1,7 +1,8 @@
-import { WorkflowPage } from "./page/WorkflowPage";
+import { RouterProvider } from "react-router/dom";
+import { router } from "./router";
 
 function App() {
-  return <WorkflowPage />;
+  return <RouterProvider router={router} />;
 }
 
 export default App;

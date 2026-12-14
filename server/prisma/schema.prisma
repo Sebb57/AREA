@@ -1,0 +1,118 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Better Auth identity fields with the username and admin plugins enabled.
+model User {
+  id                         String    @id
+  name                       String
+  email                      String    @unique
+  emailVerified              Boolean   @default(false)
+  image                      String?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @default(now()) @updatedAt
+  username                   String?   @unique
+  role                       String?
+  banned                     Boolean?  @default(false)
+  banReason                  String?
+  banExpires                 DateTime?
+  // Encrypted map of delegated connections, owned by the AREA backend.
+  serviceConnectionsEnvelope String?
+
+  accounts    Account[]
+  workflows   Workflow[]
+  auditEvents AdminAuditLog[]
+
+  @@map("user")
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("account")
+}
+
+// Better Auth secondary storage and one-time state for delegated OAuth.
+model AuthState {
+  key       String    @id
+  value     String
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("auth_state")
+}
+
+model Workflow {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String    @map("user_id")
+  name           String
+  lifecycleState String    @default("disabled") @map("lifecycle_state")
+  graph          Json      @db.JsonB
+  hookGeneration Int       @default(0) @map("hook_generation")
+  listenFrom     DateTime? @map("listen_from") @db.Timestamptz(3)
+  hookCursor     Json?     @map("hook_cursor") @db.JsonB
+  // Change this timestamp when updating the definition or lifecycle.
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  runs WorkflowRun[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("workflow")
+}
+
+model WorkflowRun {
+  workflowId     String    @map("workflow_id") @db.Uuid
+  eventKey       String    @map("event_key")
+  hookGeneration Int       @map("hook_generation")
+  graphSnapshot  Json      @map("graph_snapshot") @db.JsonB
+  triggerOutputs Json?     @map("trigger_outputs") @db.JsonB
+  status         String    @default("queued")
+  result         Json      @default("{}") @db.JsonB
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz(3)
+
+  workflow Workflow @relation(fields: [workflowId], references: [id], onDelete: Restrict)
+
+  @@id([workflowId, eventKey])
+  @@index([workflowId, createdAt(sort: Desc), eventKey(sort: Desc)])
+  @@index([createdAt, workflowId, eventKey], map: "runs_queued", where: { status: "queued" })
+  @@map("workflow_run")
+}
+
+model AdminAuditLog {
+  id          BigInt   @id @default(autoincrement())
+  actorUserId String?  @map("actor_user_id")
+  targetId    String   @map("target_id")
+  action      String
+  outcome     String   @default("pending")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([targetId, id(sort: Desc)], where: raw("outcome = 'succeeded' AND action IN ('enable_service', 'disable_service')"))
+  @@map("admin_audit_log")
+}
