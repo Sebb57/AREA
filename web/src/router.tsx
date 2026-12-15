@@ -4,6 +4,7 @@ import SignInPage from "./pages/auth/SignInPage";
 import SignUpPage from "./pages/auth/SignUpPage";
 import DashboardLayout from "./pages/dashboard/DashboardLayout";
 import DashboardPage from "./pages/dashboard/DashboardPage";
+import { WorkflowPage } from "./pages/workflow/WorkflowPage";
 
 export const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/dashboard" replace /> },
@@ -19,5 +20,10 @@ export const router = createBrowserRouter([
     element: <DashboardLayout />,
     children: [{ index: true, element: <DashboardPage /> }],
   },
+  {
+    path: "/workflow",
+    element: <WorkflowPage />,
+  },
   { path: "*", element: <Navigate to="/" replace /> },
 ]);
+

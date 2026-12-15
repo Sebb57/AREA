@@ -1,18 +1,25 @@
 import { useCallback, type DragEvent } from "react";
+import { Inspector, type AvailableData } from "./feature/components/Inspector";
 import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Controls, useNodesState, useEdgesState, useReactFlow, addEdge, type Node, type Edge, type Connection, type XYPosition,} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import "./features/workflow/workflow.css";
-import { Library, DRAG_MIME } from "./features/workflow/components/Library";
-import { CATALOG } from "./features/workflow/catalog";
-import type { CatalogItem, StepData, StepKind } from "./features/workflow/types";
+import "./feature/workflow.css";
+import { Library, DRAG_MIME } from "./feature/components/Library";
+import { CATALOG } from "./feature/catalog";
+import type { CatalogItem, StepData, StepKind } from "./feature/types";
 
 type StepNode = Node<StepData>;
 
-function makeNode(item: CatalogItem, position: XYPosition): StepNode {
+function nextId(nodes: StepNode[], item: CatalogItem) {
+  if (item.kind === "trigger") return "trigger";
+  const nums = nodes.map((n) => Number(n.id.replace("node_", ""))).filter((n) => !isNaN(n));
+  return `node_${nums.length ? Math.max(...nums) + 1 : 1}`;
+}
+
+function makeNode(id: string, item: CatalogItem, position: XYPosition): StepNode {
   return {
-    id: crypto.randomUUID(),
+    id,
     position,
-    data: { catalogId: item.id, kind: item.kind, service: item.service, label: item.label },
+    data: { catalogId: item.id, kind: item.kind, service: item.service, label: item.label, params: {} },
   };
 }
 
@@ -31,7 +38,7 @@ function WorkflowEditor() {
       x: 0,
       y: nodes.length ? Math.max(...nodes.map((n) => n.position.y)) + 120 : 0,
     };
-    setNodes((nds) => [...nds, makeNode(item, pos)]);
+    setNodes((nds) => [...nds, makeNode(nextId(nds, item), item, pos)]);
   }
 
   const onConnect = useCallback(
@@ -53,6 +60,49 @@ function WorkflowEditor() {
     const p = screenToFlowPosition({ x: event.clientX, y: event.clientY });
     addNode(item, { x: p.x - 75, y: p.y - 20 });
   }
+
+  const selected = nodes.find((n) => n.selected);
+
+  function updateParam(key: string, value: string) {
+    if (!selected) return;
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === selected.id
+          ? { ...n, data: { ...n.data, params: { ...n.data.params, [key]: value } } }
+          : n,
+      ),
+    );
+  }
+
+  function deleteSelected() {
+    if (!selected) return;
+    setNodes((nds) => nds.filter((n) => n.id !== selected.id));
+    setEdges((eds) => eds.filter((e) => e.source !== selected.id && e.target !== selected.id));
+  }
+
+  function previousNodes(id: string): StepNode[] {
+    const found = new Set<string>();
+    const stack = [id];
+    while (stack.length) {
+      const current = stack.pop()!;
+      for (const e of edges) {
+        if (e.target === current && !found.has(e.source)) {
+          found.add(e.source);
+          stack.push(e.source);
+        }
+      }
+    }
+    return nodes.filter((n) => found.has(n.id));
+  }
+
+  const available: AvailableData[] = selected
+    ? previousNodes(selected.id)
+        .map((n) => {
+          const item = CATALOG.find((i) => i.id === n.data.catalogId)!;
+          return { ref: n.id, label: `${n.id} · ${item.label}`, keys: item.outputs };
+        })
+        .filter((a) => a.keys.length > 0)
+    : [];
 
   return (
     <div className="wf-page">
@@ -77,10 +127,13 @@ function WorkflowEditor() {
         )}
       </main>
 
-      <aside className="wf-panel wf-inspector" aria-label="Réglages de l’étape">
-        <h2 className="wf-panel__title">Réglages</h2>
-        <p className="wf-hint">Sélectionnez une étape pour la configurer.</p>
-      </aside>
+      <Inspector
+        key={selected?.id}
+        node={selected}
+        available={available}
+        onChange={updateParam}
+        onDelete={deleteSelected}
+      />
     </div>
   );
 }

@@ -73,6 +73,7 @@ body,
 #root {
   display: flex;
   flex-direction: column;
+}
 *,
 *::before,
 *::after {
