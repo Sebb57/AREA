@@ -18,6 +18,7 @@ New to the project? Follow [Setup](./setup.md): it takes you from an empty machi
 | [Persistence selection](./selection/persistence.md)              | PostgreSQL against MySQL, MongoDB and SQLite                                     | Written                  |
 | [ORM selection](./selection/orm.md)                              | Prisma against Drizzle, TypeORM and Kysely                                       | Written                  |
 | [Front-end selection](./selection/frontend.md)                   | React and React Native (Expo) against the other web and mobile options           | Written                  |
+| [Front-end conventions](./front_end.md)                          | Routes, shared layouts with `Outlet`, and BEM CSS naming in the web client       | Written                  |
 | Architecture                                                     | Components, how they talk to each other, back-end layout                         | To write                 |
 | Workflow model                                                   | Triggers, conditions, reactions, `{{ node.key }}` references, failure semantics  | To write                 |
 | [Persistence model](./architecture/Backend/persistence_model.md) | Proposed PostgreSQL tables, relationships, constraints and run history           | Planned                  |
