@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import Button from "../../../components/Button";
 import { authClient } from "../../../lib/auth-client";
 import FormField from "./FormField";
@@ -9,11 +9,13 @@ export default function SignInForm() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isEmailUnverified, setIsEmailUnverified] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setIsEmailUnverified(false);
 
     await authClient.signIn.username(
       { username, password },
@@ -22,7 +24,11 @@ export default function SignInForm() {
         onSuccess: () => navigate("/dashboard"),
         onError: (ctx) => {
           setIsLoading(false);
+
           setError(ctx.error.message || "Invalid username or password.");
+          setIsEmailUnverified(
+            ctx.error.status === 403 && ctx.error.code === "EMAIL_NOT_VERIFIED",
+          );
         },
       },
     );
@@ -37,7 +43,14 @@ export default function SignInForm() {
           {error}
         </p>
       )}
-
+      {isEmailUnverified && (
+        <p>
+          Your email address is not confirmed.{" "}
+          <Link to="/mail-confirmation" state={{ source: "signin" }}>
+            Resend the confirmation email
+          </Link>
+        </p>
+      )}
       <FormField
         label="Username"
         name="username"

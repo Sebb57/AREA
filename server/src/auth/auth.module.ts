@@ -5,6 +5,7 @@ import { auth, prisma } from './auth.js';
 
 const routes = new Set([
   'POST /api/auth/sign-up/email',
+  'POST /api/auth/send-verification-email',
   'GET /api/auth/verify-email',
   'POST /api/auth/sign-in/username',
   'POST /api/auth/sign-in/social',

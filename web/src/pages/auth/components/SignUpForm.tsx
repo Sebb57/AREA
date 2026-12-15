@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 import Button from "../../../components/Button";
 import { authClient } from "../../../lib/auth-client";
 import FormField from "./FormField";
@@ -9,7 +10,7 @@ export default function SignUpForm() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isSent, setIsSent] = useState(false);
+  const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -27,7 +28,9 @@ export default function SignUpForm() {
         onRequest: () => setIsLoading(true),
         onSuccess: () => {
           setIsLoading(false);
-          setIsSent(true);
+          navigate("/mail-confirmation", {
+            state: { source: "signup", email },
+          });
         },
         onError: (ctx) => {
           setIsLoading(false);
@@ -36,15 +39,6 @@ export default function SignUpForm() {
       },
     );
   };
-
-  if (isSent) {
-    return (
-      <section className="auth__notice">
-        <h1 className="auth__title">Check your inbox</h1>
-        <p>We sent a confirmation link to {email}.</p>
-      </section>
-    );
-  }
 
   return (
     <form className="auth__form" onSubmit={handleSubmit}>
