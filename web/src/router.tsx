@@ -5,6 +5,7 @@ import SignUpPage from "./pages/auth/SignUpPage";
 import DashboardLayout from "./pages/dashboard/DashboardLayout";
 import DashboardPage from "./pages/dashboard/DashboardPage";
 import MailConfirmation from "./pages/auth/MailConfirmation";
+import WorkflowLayout from "./pages/workflow/WorkflowLayout";
 import { WorkflowPage } from "./pages/workflow/WorkflowPage";
 
 export const router = createBrowserRouter([
@@ -23,8 +24,12 @@ export const router = createBrowserRouter([
     children: [{ index: true, element: <DashboardPage /> }],
   },
   {
-    path: "/workflow",
-    element: <WorkflowPage />,
+    element: <WorkflowLayout />,
+    children: [
+      { path: "/workflow/new", element: <WorkflowPage /> },
+      { path: "/workflow/:id", element: <WorkflowPage /> },
+    ],
   },
+
   { path: "*", element: <Navigate to="/" replace /> },
 ]);

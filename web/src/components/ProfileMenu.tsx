@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import Button from "../../../components/Button";
-import { authClient } from "../../../lib/auth-client";
+import Button from "./Button";
+import { authClient } from "../lib/auth-client";
 import "./ProfileMenu.css";
 
 function getInitials(name: string) {

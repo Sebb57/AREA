@@ -2,7 +2,7 @@ import type { CatalogItem, ParamField, ServiceId } from "./types";
 
 export const SERVICES: Record<ServiceId, { name: string; letter: string; bg: string; fg: string }> = {
   discord: { name: "Discord", letter: "D", bg: "#4752C4", fg: "#fff" },
-  github:  { name: "GitHub",  letter: "G", bg: "#24292F", fg: "#fff" },
+  github: { name: "GitHub", letter: "G", bg: "var(--wf-github)", fg: "#fff" },
   gmail:   { name: "Gmail",   letter: "M", bg: "#C5221F", fg: "#fff" },
   spotify: { name: "Spotify", letter: "S", bg: "#1DB954", fg: "#062A12" },
   twitch:  { name: "Twitch",  letter: "T", bg: "#9146FF", fg: "#fff" },

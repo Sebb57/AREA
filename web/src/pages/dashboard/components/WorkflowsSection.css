@@ -10,3 +10,10 @@
   color: var(--color-text-muted);
   text-align: center;
 }
+
+.workflows__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
