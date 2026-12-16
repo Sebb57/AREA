@@ -1,3 +1,4 @@
+import { Link, useParams } from "react-router";
 import { useCallback, type DragEvent } from "react";
 import { Inspector, type AvailableData } from "./feature/components/Inspector";
 import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Controls, useNodesState, useEdgesState, useReactFlow, addEdge, type Node, type Edge, type Connection, type XYPosition,} from "@xyflow/react";
@@ -24,6 +25,8 @@ function makeNode(id: string, item: CatalogItem, position: XYPosition): StepNode
 }
 
 function WorkflowEditor() {
+  const { id } = useParams();
+  const isNew = id === undefined;
   const [nodes, setNodes, onNodesChange] = useNodesState<StepNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const { screenToFlowPosition } = useReactFlow();
@@ -119,7 +122,7 @@ function WorkflowEditor() {
           onDrop={onDrop}
           fitView
         >
-          <Background variant={BackgroundVariant.Lines} gap={40} color="#EFE5F1" />
+          <Background variant={BackgroundVariant.Lines} gap={40} />
           <Controls />
         </ReactFlow>
         {nodes.length === 0 && (

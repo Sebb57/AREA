@@ -1,22 +1,30 @@
 .wf-page {
-  --wf-bg: #faf6fb;
-  --wf-surface: #ffffff;
-  --wf-surface-2: #f4edf6;
-  --wf-border: #ece1ef;
-  --wf-text: var(--color-amethyst-950);
-  --wf-muted: #6f5c74;
-  --wf-primary: var(--color-amethyst-500);
-  --wf-soft: var(--color-amethyst-50);
-  --wf-soft-text: var(--color-amethyst-700);
+  --wf-bg: var(--color-bg);
+  --wf-surface: var(--color-surface);
+  --wf-surface-2: var(--color-surface-muted);
+  --wf-border: var(--color-border);
+  --wf-text: var(--color-text);
+  --wf-muted: var(--color-text-muted);
+  --wf-primary: var(--color-accent);
+  --wf-on-primary: var(--color-on-accent);
+  --wf-soft: var(--color-accent-soft);
+  --wf-soft-text: var(--color-text);
+  --wf-danger: var(--color-danger);
+  --wf-github: #24292f;
 
   display: flex;
   gap: 16px;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   padding: 16px;
   background: var(--wf-bg);
   color: var(--wf-text);
   font-size: 14px;
   text-align: left;
+}
+
+:root[data-theme="dark"] .wf-page {
+  --wf-github: #4a525c;
 }
 
 .wf-panel {
@@ -83,7 +91,7 @@
 .wf-field__label { margin: 0; font-size: 12px; font-weight: 600; color: var(--wf-muted); }
 .wf-field__input { width: 100%; }
 textarea.wf-field__input { height: auto; padding: 10px 12px; resize: vertical; }
-.wf-field__input[aria-invalid="true"] { outline: 1px solid var(--color-danger); }
+.wf-field__input[aria-invalid="true"] { outline: 1px solid var(--wf-danger); }
 .wf-field__input:focus-visible { outline: 2px solid var(--wf-primary); }
 
 .wf-data { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--wf-border); }
@@ -96,6 +104,33 @@ textarea.wf-field__input { height: auto; padding: 10px 12px; resize: vertical; }
 .wf-chip:hover { border-color: var(--wf-primary); }
 
 .wf-delete {
-  margin-top: auto; padding: 10px; border: 1px solid var(--color-danger); border-radius: 10px;
-  background: transparent; color: var(--color-danger); font-weight: 600; cursor: pointer;
+  margin-top: auto; padding: 10px; border: 1px solid var(--wf-danger); border-radius: 10px;
+  background: transparent; color: var(--wf-danger); font-weight: 600; cursor: pointer;
+}
+
+.wf-page .react-flow {
+  --xy-background-color: var(--wf-bg);
+  --xy-background-pattern-lines-color: var(--wf-border);
+
+  --xy-node-background-color: var(--wf-surface);
+  --xy-node-color: var(--wf-text);
+  --xy-node-border: 1px solid var(--wf-border);
+  --xy-node-border-radius: 12px;
+  --xy-node-boxshadow-selected: 0 0 0 2px var(--wf-primary);
+
+  --xy-edge-stroke: var(--wf-muted);
+  --xy-edge-stroke-selected: var(--wf-primary);
+  --xy-connectionline-stroke: var(--wf-primary);
+
+  --xy-handle-background-color: var(--wf-surface);
+  --xy-handle-border-color: var(--wf-muted);
+
+  --xy-selection-background-color: color-mix(in srgb, var(--wf-primary) 12%, transparent);
+  --xy-selection-border: 1px dashed var(--wf-primary);
+
+  --xy-controls-button-background-color: var(--wf-surface);
+  --xy-controls-button-background-color-hover: var(--wf-surface-2);
+  --xy-controls-button-color: var(--wf-text);
+  --xy-controls-button-color-hover: var(--wf-text);
+  --xy-controls-button-border-color: var(--wf-border);
 }

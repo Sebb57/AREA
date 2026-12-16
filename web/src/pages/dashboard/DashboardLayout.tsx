@@ -2,7 +2,7 @@ import { Navigate, Outlet } from "react-router";
 import ThemeToggle from "../../components/ThemeToggle";
 import TopBar from "../../components/TopBar";
 import { authClient } from "../../lib/auth-client";
-import ProfileMenu from "./components/ProfileMenu";
+import ProfileMenu from "../../components/ProfileMenu";
 import "./DashboardLayout.css";
 
 export default function DashboardLayout() {
