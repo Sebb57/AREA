@@ -23,7 +23,6 @@ export interface DiscordChannel {
     guild_id?: string;
 }
 
-// The bot must drop its own messages before building this event, to avoid loops.
 export interface DiscordMessageEvent {
     message: DiscordMessage;
     channelName: string;

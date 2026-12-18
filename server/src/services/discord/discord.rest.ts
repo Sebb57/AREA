@@ -1,9 +1,13 @@
 import { ComponentError } from '../component.js';
+import {
+    jsonContentType,
+    maxRateLimitRetries,
+    maxRetryAfterSeconds,
+    millisecondsPerSecond,
+} from '../constants.js';
 import type { DiscordChannel, DiscordMessage } from './discord.types.js';
 
 const apiBase = 'https://discord.com/api/v10';
-const maxRateLimitRetries = 3;
-const maxRetryAfterSeconds = 10;
 
 type Fetch = typeof fetch;
 
@@ -13,6 +17,7 @@ export class DiscordRestClient {
         private readonly fetchFn: Fetch = fetch,
         private readonly sleep = (ms: number) =>
             new Promise<void>((resolve) => setTimeout(resolve, ms)),
+        private readonly now = () => Date.now(),
     ) {}
 
     getChannel(channelId: string) {
@@ -39,9 +44,7 @@ export class DiscordRestClient {
                     method,
                     headers: {
                         Authorization: `Bot ${this.botToken}`,
-                        ...(body !== undefined && {
-                            'Content-Type': 'application/json',
-                        }),
+                        ...(body !== undefined && jsonContentType),
                     },
                     body: body === undefined ? undefined : JSON.stringify(body),
                 });
@@ -55,14 +58,14 @@ export class DiscordRestClient {
             if (response.ok)
                 return (await response.json()) as T;
 
-            if (response.status === 429) {
-                const retryAfter = await retryAfterSeconds(response);
+            if (isRateLimited(response)) {
+                const retryAfter = retryAfterSeconds(response, this.now());
                 if (
                     attempt < maxRateLimitRetries &&
                     retryAfter !== undefined &&
                     retryAfter <= maxRetryAfterSeconds
                 ) {
-                    await this.sleep(retryAfter * 1000);
+                    await this.sleep(retryAfter * millisecondsPerSecond);
                     continue;
                 }
                 throw new ComponentError(
@@ -76,12 +79,20 @@ export class DiscordRestClient {
     }
 }
 
-async function retryAfterSeconds(response: Response) {
-    const body = (await response.json().catch(() => undefined)) as
-        { retry_after?: unknown } | undefined;
-    const value = body?.retry_after ?? response.headers.get('retry-after');
-    const seconds = Number(value);
-    return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
+function isRateLimited(response: Response) {
+    return response.status === 429;
+}
+
+function retryAfterSeconds(response: Response, now: number) {
+    const retryAfter = response.headers.get('retry-after');
+    const reset = response.headers.get('x-ratelimit-reset');
+    const seconds =
+        retryAfter !== null
+            ? Number(retryAfter)
+            : reset !== null
+                ? Number(reset) - Math.floor(now / millisecondsPerSecond)
+                : Number.NaN;
+    return Number.isFinite(seconds) ? Math.max(seconds, 0) : undefined;
 }
 
 function errorForStatus(status: number) {

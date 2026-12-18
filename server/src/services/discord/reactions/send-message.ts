@@ -1,4 +1,5 @@
 import { ComponentError, type ReactionDefinition } from '../../component.js';
+import { missingRequiredParam } from '../../constants.js';
 import type { DiscordRestClient } from '../discord.rest.js';
 import { messageUrl } from '../discord.types.js';
 
@@ -57,7 +58,7 @@ export const sendMessage: ReactionDefinition<DiscordReactionContext> = {
         const content = truncateMessage(params.content ?? '');
         if (!guildId || !channelId || !content.trim()) {
             throw new ComponentError(
-                'MISSING_REQUIRED_PARAM',
+                missingRequiredParam,
                 'Server, channel and message are required',
             );
         }
