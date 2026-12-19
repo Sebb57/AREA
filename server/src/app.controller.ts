@@ -4,11 +4,11 @@ import { AppService } from './app.service.js';
 
 @Controller()
 export class AppController {
-  constructor(@Inject(AppService) private readonly appService: AppService) {}
+    constructor(@Inject(AppService) private readonly appService: AppService) {}
 
-  @Get()
-  @AllowAnonymous()
-  getHello(): string {
-    return this.appService.getHello();
-  }
+    @Get()
+    @AllowAnonymous()
+    getHello(): string {
+        return this.appService.getHello();
+    }
 }

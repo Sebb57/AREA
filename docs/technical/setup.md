@@ -102,8 +102,28 @@ openssl rand -hex 32    # paste the output as BETTER_AUTH_SECRET in server/.env
 | `WEB_ORIGIN`                               | `http://localhost:5173`                      | Web client allowed to call the server (CORS)            |
 | `SMTP_URL`, `SMTP_FROM`, `MAILPIT_URL`     | Mailpit on `127.0.0.1`                       | Confirmation emails, caught by Mailpit in local         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Placeholders                                 | Google sign-in (optional)                               |
+| `DISCORD_BOT_TOKEN`                        | _(empty)_                                    | Discord bot of the Discord service (optional)           |
 
 The two files must agree: `DATABASE_URL` holds the user, password, port and database of the root `.env`, and the port in `BETTER_AUTH_URL` must be `PORT`. If you change one side, change the other. Setting up Google sign-in and the authentication test are described in the [README](../../README.md#test-authentication).
+
+### Discord bot: `DISCORD_BOT_TOKEN`
+
+The Discord service uses one bot for the whole application: it receives the messages for `discord.message_posted` and posts the messages of `discord.send_message`. Without a token, the server still starts, logs `Set DISCORD_BOT_TOKEN to start the Discord bot` and the Discord components fail with `DISCORD_BOT_NOT_CONFIGURED`. Each developer uses their own bot, because Discord allows only one connection per bot token and two servers would steal each other's events.
+
+1. Open the [Discord developer portal](https://discord.com/developers/applications), click **New Application** and name it.
+2. In **Bot**, click **Reset Token** and paste the token as `DISCORD_BOT_TOKEN` in `server/.env`. Discord shows it only once.
+3. Still in **Bot**, turn on **Message Content Intent**. Without it, Discord refuses the connection and the bot can't read what a message says.
+4. Copy the **Application ID** from **General Information**, then open this link to add the bot to your test server:
+
+   ```text
+   https://discord.com/oauth2/authorize?client_id=<application-id>&scope=bot&permissions=68608
+   ```
+
+   `68608` grants View Channels, Send Messages and Read Message History, the only permissions the bot needs.
+
+> **Note:** adding the bot through the user's Discord connection (OAuth2 with `identify guilds bot`) is _(planned)_. Until then, add it by hand with the link above.
+
+To find a server or channel ID, turn on **Developer Mode** in Discord (User Settings, Advanced), then right-click the server or channel and choose **Copy ID**.
 
 ---
 
@@ -143,6 +163,17 @@ Then use `bun run all`. When you only work on one side, start the database once 
 
 For local confirmation emails, run `docker compose up -d --wait mailpit`.
 
+### Services
+
+The services run inside the server: there is no separate process to start.
+
+| Service | What starts with the server                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Discord | The bot connects to the Discord Gateway when `DISCORD_BOT_TOKEN` is set, reconnects on its own and stops with the server. |
+| GitHub  | Nothing: GitHub components call the REST API with the user's connection when a workflow runs.                                 |
+
+With a token, the server log shows `Discord bot connected as <bot name>` a few seconds after the start. Executing enabled workflows on these events is _(planned)_: today the bot receives the messages, but no workflow engine consumes them yet.
+
 | Part       | Address                                                                             |
 | ---------- | ----------------------------------------------------------------------------------- |
 | Server     | <http://localhost:3000>                                                             |
@@ -159,6 +190,7 @@ With the stack started:
 
 ```bash
 curl http://localhost:3000              # the server answers "Hello World!"
+                                        # the server log shows "Discord bot connected as …" if DISCORD_BOT_TOKEN is set
 docker compose ps                       # the db service is "healthy"
 bun run --filter server test            # server unit tests
 bun run --filter server test:e2e        # server end-to-end tests
@@ -180,6 +212,9 @@ Open <http://localhost:5173> to check that the web client loads.
 | The server stops at start with `Set PORT …` or `Set DATABASE_URL …`               | `server/.env` is missing or incomplete. Create it from `server/.env.example` ([step 4](#server-serverenv)).                             |
 | `Cannot find module …/generated/prisma/client.js` or `The table … does not exist` | The Prisma client or the migrations are missing. Run `db:generate` and `db:migrate` ([step 6](#6-start-the-stack)).                     |
 | `Cannot find module …` after a pull                                               | A dependency was added. Run `bun install` again.                                                                                        |
+| `Discord bot stopped (gateway close 4004)`                                        | The bot token is wrong or was reset. Copy a new one into `DISCORD_BOT_TOKEN` ([Discord bot](#discord-bot-discord_bot_token)).           |
+| `Discord bot stopped (gateway close 4014)`                                        | **Message Content Intent** is off. Turn it on in the developer portal, in **Bot**, and restart the server.                              |
+| A Discord run fails with `DISCORD_MISSING_PERMISSIONS` or `DISCORD_CHANNEL_NOT_FOUND` | The bot isn't on the server or can't see the channel. Add it again with the invitation link, or check the channel permissions.      |
 | `permission denied while trying to connect to the Docker daemon`                  | See [Dependencies troubleshooting](./dependencies.md#troubleshooting).                                                                  |
 
 More symptoms related to the tools themselves are in [Dependencies](./dependencies.md#troubleshooting).
