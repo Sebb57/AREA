@@ -1,47 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 
-const components = {
-    'github.issue_opened': {
-        kind: 'trigger',
-        required: ['repository'],
-        optional: ['label'],
-        outputs: ['number', 'title', 'body', 'url', 'author', 'labels'],
-    },
-    'discord.message_posted': {
-        kind: 'trigger',
-        required: ['guild_id', 'channel_id'],
-        optional: ['contains'],
-        outputs: [
-            'message_id',
-            'content',
-            'author_name',
-            'author_id',
-            'channel_name',
-            'url',
-            'posted_at',
-        ],
-    },
-    'github.add_label': {
-        kind: 'reaction',
-        required: ['repository', 'number', 'label'],
-        optional: [],
-        outputs: ['labels'],
-    },
-    'discord.send_message': {
-        kind: 'reaction',
-        required: ['guild_id', 'channel_id', 'content'],
-        optional: [],
-        outputs: ['message_id', 'url'],
-    },
-} satisfies Record<
-    string,
-    {
-        kind: string;
-        required: string[];
-        optional: string[];
-        outputs: string[];
-    }
->;
+import type { ComponentDefinition } from '../services/component.js';
+import { componentFor } from '../services/registry.js';
 
 export function record(value: unknown): Record<string, unknown> | undefined {
     return value && typeof value === 'object' && !Array.isArray(value)
@@ -75,10 +35,10 @@ export function graphNodes(value: unknown) {
     return nodes.map(record).filter((node) => node !== undefined);
 }
 
-type Component = (typeof components)[keyof typeof components];
+type Component = ComponentDefinition & { kind: 'action' | 'reaction' };
 type AvailableOutputs = Map<string, readonly string[]>;
 
-const outputReference = /{{\s*([\w-]+)\.([\w-]+)\s*}}/g;
+export const outputReference = /{{\s*([\w-]+)\.([\w-]+)\s*}}/g;
 const singleOutputReference = /^{{\s*[\w-]+\.[\w-]+\s*}}$/;
 
 function validateReferences(
@@ -104,15 +64,17 @@ function validateParameters(
 ) {
     const params = record(value);
     if (!params) invalid(path, 'Expected a parameters object');
-    const required: readonly string[] = component.required;
-    const allowed = [...required, ...component.optional];
+    const required = component.params
+        .filter((param) => param.required)
+        .map((param) => param.key);
+    const allowed = component.params.map((param) => param.key);
     for (const key of required) {
         if (params[key] === undefined || params[key] === '') {
             invalid(`${path}.${key}`, 'Required parameter');
         }
     }
 
-    const settings: Record<string, string | number> = {};
+    const settings: Record<string, string> = {};
     for (const [key, parameter] of Object.entries(params)) {
         const field = `${path}.${key}`;
         if (!allowed.includes(key))
@@ -125,7 +87,7 @@ function validateParameters(
                 parameter > 0;
             if (!validIssueNumber)
                 invalid(field, 'Invalid component parameter');
-            settings[key] = parameter;
+            settings[key] = String(parameter);
             continue;
         }
 
@@ -184,15 +146,12 @@ export function validateGraph(value: unknown) {
         }
         if (kind === 'reaction' && input.type !== 'reaction')
             invalid(`${path}.type`, 'Expected a reaction');
-        if (
-            typeof input.componentId !== 'string' ||
-            !Object.hasOwn(components, input.componentId)
-        ) {
-            invalid(`${path}.componentId`, 'Unknown component');
-        }
-        const component =
-            components[input.componentId as keyof typeof components];
-        if (component.kind !== kind)
+        const entry =
+            typeof input.componentId === 'string' &&
+            componentFor(input.componentId);
+        if (!entry) invalid(`${path}.componentId`, 'Unknown component');
+        const { component } = entry;
+        if (component.kind !== (kind === 'trigger' ? 'action' : 'reaction'))
             invalid(`${path}.componentId`, 'Component cannot run at this step');
         if (
             typeof input.connectionId !== 'string' ||
@@ -210,7 +169,7 @@ export function validateGraph(value: unknown) {
         available.set(input.id, component.outputs);
         return {
             id: input.id,
-            componentId: input.componentId,
+            componentId: component.id,
             connectionId: input.connectionId,
             params,
         };
@@ -285,4 +244,18 @@ export function validateGraph(value: unknown) {
     if (!hasReaction)
         invalid('graph.steps', 'At least one reaction is required');
     return { version: 1, trigger, steps };
+}
+
+export type WorkflowGraph = ReturnType<typeof validateGraph>;
+export type WorkflowNode = WorkflowGraph['trigger'];
+
+export function workflowNodes(graph: WorkflowGraph) {
+    return [
+        graph.trigger,
+        ...graph.steps.flatMap((step) =>
+            step.type === 'reaction'
+                ? [step]
+                : [...step.whenTrue, ...step.whenFalse],
+        ),
+    ];
 }
