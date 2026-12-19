@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, redirect } from "react-router";
 import AuthLayout from "./pages/auth/AuthLayout";
 import SignInPage from "./pages/auth/SignInPage";
 import SignUpPage from "./pages/auth/SignUpPage";
@@ -9,7 +9,11 @@ import WorkflowLayout from "./pages/workflow/WorkflowLayout";
 import { WorkflowPage } from "./pages/workflow/WorkflowPage";
 
 export const router = createBrowserRouter([
-  { path: "/", element: <Navigate to="/dashboard" replace /> },
+  {
+    path: "/",
+    loader: ({ request }) =>
+      redirect(`/dashboard${new URL(request.url).search}`),
+  },
   {
     element: <AuthLayout />,
     children: [
