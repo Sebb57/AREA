@@ -171,26 +171,11 @@ The server reaches the database through Prisma ORM 7 (see [ORM selection](./orm.
 
 ### Hook deduplication
 
-```sql
-CREATE TABLE hook_events (
-  hook_id     uuid        NOT NULL REFERENCES hooks (id),
-  event_id    text        NOT NULL,
-  received_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (hook_id, event_id)
-);
-
--- Returns no row if we already had this event: no run is created.
-INSERT INTO hook_events (hook_id, event_id)
-VALUES ($1, $2)
-ON CONFLICT DO NOTHING
-RETURNING hook_id;
-```
-
-With Prisma, `createMany` with `skipDuplicates` generates this `ON CONFLICT DO NOTHING`, and its count tells us whether the event is new:
+The [persistence model](../architecture/Backend/persistence_model.md#hooks-and-run-history) uses `(workflow_id, event_key)` as the primary key of `workflow_run`. Insert the queued run with `ON CONFLICT (workflow_id, event_key) DO NOTHING` to deduplicate the event in the same write. Prisma's `createMany` with `skipDuplicates` uses `ON CONFLICT DO NOTHING`. A count of `1` means the insert created a run.
 
 ```ts
-const { count } = await prisma.hookEvent.createMany({
-  data: [{ hookId, eventId }],
+const { count } = await prisma.workflowRun.createMany({
+  data: [queuedRun],
   skipDuplicates: true,
 });
 if (count === 0) return; // already received: no run
@@ -198,22 +183,23 @@ if (count === 0) return; // already received: no run
 
 ### Claiming a run
 
-If we write the queue ourselves, a worker claims the oldest queued run in one statement, and never waits on a run another worker holds:
+The V1 worker claims the oldest queued row directly in `workflow_run`. PostgreSQL skips rows already locked by another worker. [Run storage](../architecture/Backend/persistence_model.md#hooks-and-run-history)
 
 ```sql
-UPDATE runs
-SET status = 'running', started_at = now()
-WHERE id = (
-  SELECT id FROM runs
+UPDATE workflow_run
+SET status = 'running', lease_expires_at = now() + $1::interval
+WHERE (workflow_id, event_key) = (
+  SELECT workflow_id, event_key FROM workflow_run
   WHERE status = 'queued'
-  ORDER BY created_at
+  ORDER BY created_at, workflow_id, event_key
   LIMIT 1
   FOR UPDATE SKIP LOCKED
 )
 RETURNING *;
 
 -- Only the queued runs are indexed, so the index stays small.
-CREATE INDEX runs_queued ON runs (created_at) WHERE status = 'queued';
+CREATE INDEX runs_queued ON workflow_run (created_at, workflow_id, event_key)
+  WHERE status = 'queued';
 ```
 
 Prisma has no query-builder API for row locks, so this statement goes through `prisma.$queryRaw` as a tagged template, which keeps it parameterized (see [AREA's queries in each candidate](./orm.md#claiming-a-run)).
@@ -229,7 +215,7 @@ COMMIT;
 
 ### With pg-boss
 
-pg-boss does the same with retries and a dead-letter queue, which is what ENG-RETRY asks for:
+pg-boss is a follow-up option for retries and a dead-letter queue if we keep `ENG-RETRY`. Its own tables would extend the initial schema.
 
 ```ts
 import { PgBoss } from 'pg-boss';
@@ -247,11 +233,11 @@ await boss.createQueue('runs', {
 });
 
 // API server, when a hook fires
-await boss.send('runs', { runId });
+await boss.send('runs', { workflowId, eventKey });
 
 // Worker
 await boss.work('runs', async ([job]) => {
-  await engine.execute(job.data.runId);
+  await engine.execute(job.data);
 });
 ```
 
@@ -269,7 +255,7 @@ _(planned)_ Each one is small exploratory code that checks a point the choice re
 | Proof of concept   | What we check                                                                        | Done when                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Hook deduplication | An event is processed once when it arrives twice at the same time                    | Many concurrent copies of one event create exactly one run                 |
-| Job claims         | Several workers never claim the same run, and whether we keep pg-boss or our own SQL | Several workers empty a queue with no run claimed twice, and we picked one |
+| Job claims         | Several workers claim runs with row locking and a bounded lease                     | Concurrent workers claim each run once, and an expired lease becomes a failed run |
 
 When one is done, link its code or merge request here with its result in one line.
 

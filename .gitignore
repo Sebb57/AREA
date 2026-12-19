@@ -1,0 +1,7 @@
+node_modules/
+dist/
+server/src/generated/prisma/
+coverage/
+.env
+*.log
+package-lock.json
