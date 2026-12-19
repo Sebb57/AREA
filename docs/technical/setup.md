@@ -121,9 +121,15 @@ The Discord service uses one bot for the whole application: it receives the mess
 
    `68608` grants View Channels, Send Messages and Read Message History, the only permissions the bot needs.
 
-> **Note:** adding the bot through the user's Discord connection (OAuth2 with `identify guilds bot`) is _(planned)_. Until then, add it by hand with the link above.
+Users can also install the bot during Discord authorization.
 
 To find a server or channel ID, turn on **Developer Mode** in Discord (User Settings, Advanced), then right-click the server or channel and choose **Copy ID**.
+
+### Workflow service connections
+
+Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from a GitHub OAuth app. Set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN` from the same Discord application. Register `/services/github/connections/callback` and `/services/discord/connections/callback` on your `BETTER_AUTH_URL` in the corresponding applications. [GitHub OAuth setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [Discord OAuth setup](https://docs.discord.com/developers/topics/oauth2)
+
+Set `SERVICE_CONNECTIONS_KEY` to the output of `openssl rand -base64 32`. Keep that key across server restarts because it protects saved service credentials. Restart NestJS after editing `server/.env`. [Workflow demo](./mvp.md#acceptance-demo)
 
 ---
 
@@ -172,7 +178,7 @@ The services run inside the server: there is no separate process to start.
 | Discord | The bot connects to the Discord Gateway when `DISCORD_BOT_TOKEN` is set, reconnects on its own and stops with the server. |
 | GitHub  | Nothing: GitHub components call the REST API with the user's connection when a workflow runs.                                 |
 
-With a token, the server log shows `Discord bot connected as <bot name>` a few seconds after the start. Executing enabled workflows on these events is _(planned)_: today the bot receives the messages, but no workflow engine consumes them yet.
+With a token, the server log shows `Discord bot connected as <bot name>`. With service connections configured, the workflow engine polls GitHub and listens for Discord messages inside NestJS.
 
 | Part       | Address                                                                             |
 | ---------- | ----------------------------------------------------------------------------------- |

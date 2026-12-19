@@ -1,6 +1,6 @@
 # Back-end API routes
 
-The API covers authentication, workflows and run history. Services, connections and administration are planned. [Epitech subject](../../../project/area-project.pdf) · [Service catalogue](../../../project/service/service.md) · [Persistence model](./persistence_model.md)
+The API covers authentication, service discovery, connections, workflows and run history. Administration and OpenAPI are planned. [Epitech subject](../../../project/area-project.pdf) · [Service catalogue](../../../project/service/service.md) · [Persistence model](./persistence_model.md)
 
 **Contents**
 
@@ -79,7 +79,7 @@ A workflow defines an automation. Each matching event can create one run.
 | `DELETE /workflows/:workflowId` | Owner | `204` removes the workflow and stops scheduling new runs for it. |
 | `GET /workflows/:workflowId/runs` | Owner | `200` returns the latest 20 runs, newest first. Each run has a stable opaque `id`, `status` and `createdAt`. It includes `finishedAt` when complete, the condition branch when evaluated, and the outcomes of attempted reactions with component IDs and statuses. Warnings and failures use public codes and identify the affected node when applicable. |
 
-**Current implementation.** Connection ownership checks and the worker are planned. Activation currently returns `409 WORKFLOW_BLOCKED` with reason `CONNECTION_UNAVAILABLE`.
+Saving and activating a workflow checks its connections and target permissions. On activation failure, `409 WORKFLOW_BLOCKED` includes the failing node ID and reason.
 
 ### What a workflow contains
 
@@ -174,25 +174,24 @@ server/src/
 │   ├── workflows.module.ts
 │   ├── workflows.service.ts
 │   ├── workflow-graph.ts                 Workflow definition validation
+│   ├── workflow-engine.service.ts        Event polling, queue and execution
 │   └── workflows.controller.ts           (GET, POST, PATCH, DELETE) /workflows and /workflows/:workflowId
 ├── runs/
 │   ├── runs.module.ts
 │   ├── runs.service.ts
 │   └── runs.controller.ts                (GET) /workflows/:workflowId/runs
 ├── modules/
-│   ├── services/
-│   │   ├── services.module.ts
-│   │   └── services.controller.ts        (GET) /services
-│   ├── connections/
-│   │   ├── connections.module.ts
-│   │   ├── connections.service.ts
-│   │   └── connections.controller.ts     (GET, POST, DELETE) /connections and /services/:serviceId/connections
 │   └── admin/
 │       ├── admin.module.ts
 │       ├── admin.service.ts
 │       └── admin.controller.ts           (GET, PATCH) /admin/users and /admin/services
 └── services/
-    ├── service.registry.ts
+    ├── registry.ts
+    ├── services.module.ts
+    ├── services.controller.ts            (GET) /services
+    ├── connections/
+    │   ├── connections.service.ts
+    │   └── connections.controller.ts     (GET, POST, DELETE) /connections and /services/:serviceId/connections
     ├── github/
     │   └── github.module.ts
     └── discord/
