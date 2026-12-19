@@ -1,6 +1,6 @@
 # Setup
 
-This page takes you from an empty machine to the AREA stack running locally, in order. Each step links to the page that explains it in detail; follow this one first, and come back to the others when you need them.
+Follow these steps to run AREA from a fresh clone.
 
 **Contents:**
 
@@ -11,9 +11,7 @@ This page takes you from an empty machine to the AREA stack running locally, in 
 - [5. Install the dependencies](#5-install-the-dependencies)
 - [6. Start the stack](#6-start-the-stack)
 - [7. Check that everything works](#7-check-that-everything-works)
-- [Day to day](#day-to-day)
 - [Troubleshooting](#troubleshooting)
-- [Checklist](#checklist)
 
 ---
 
@@ -52,18 +50,14 @@ If `git clone` answers `Permission denied (publickey)`, your SSH key isn't on yo
 
 ## 3. Configure Git
 
-Commits must carry your name and the email of your GitHub account, so they are counted as yours (the history supports each member's [contribution](../methodology/git.md#why-it-matters)):
+Set your name and GitHub email for this repository before committing.
 
 ```bash
 git config user.name  "Firstname Lastname"
 git config user.email "you@example.com"     # an email linked to your GitHub account
 ```
 
-Without `--global`, this only applies to this repository, which is useful if you use another identity elsewhere.
-
-Then install the `archive_branch` shell function, which cleans up your branches once they are merged: copy it from [Archiving a merged branch](../methodology/branch_archive.md#install-the-archive_branch-function) into your `~/.zshrc` or `~/.bashrc`, and open a new terminal.
-
-Before your first change, read [Git](../methodology/git.md) (branch names, commit messages) and [Merge requests](../methodology/merge_request.md).
+See [Git](../methodology/git.md) and [Merge requests](../methodology/merge_request.md) for the contribution workflow.
 
 ---
 
@@ -108,8 +102,34 @@ openssl rand -hex 32    # paste the output as BETTER_AUTH_SECRET in server/.env
 | `WEB_ORIGIN`                               | `http://localhost:5173`                      | Web client allowed to call the server (CORS)            |
 | `SMTP_URL`, `SMTP_FROM`, `MAILPIT_URL`     | Mailpit on `127.0.0.1`                       | Confirmation emails, caught by Mailpit in local         |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Placeholders                                 | Google sign-in (optional)                               |
+| `DISCORD_BOT_TOKEN`                        | _(empty)_                                    | Discord bot of the Discord service (optional)           |
 
 The two files must agree: `DATABASE_URL` holds the user, password, port and database of the root `.env`, and the port in `BETTER_AUTH_URL` must be `PORT`. If you change one side, change the other. Setting up Google sign-in and the authentication test are described in the [README](../../README.md#test-authentication).
+
+### Discord bot: `DISCORD_BOT_TOKEN`
+
+The Discord service uses one bot for the whole application: it receives the messages for `discord.message_posted` and posts the messages of `discord.send_message`. Without a token, the server still starts, logs `Set DISCORD_BOT_TOKEN to start the Discord bot` and the Discord components fail with `DISCORD_BOT_NOT_CONFIGURED`. Each developer uses their own bot, because Discord allows only one connection per bot token and two servers would steal each other's events.
+
+1. Open the [Discord developer portal](https://discord.com/developers/applications), click **New Application** and name it.
+2. In **Bot**, click **Reset Token** and paste the token as `DISCORD_BOT_TOKEN` in `server/.env`. Discord shows it only once.
+3. Still in **Bot**, turn on **Message Content Intent**. Without it, Discord refuses the connection and the bot can't read what a message says.
+4. Copy the **Application ID** from **General Information**, then open this link to add the bot to your test server:
+
+   ```text
+   https://discord.com/oauth2/authorize?client_id=<application-id>&scope=bot&permissions=68608
+   ```
+
+   `68608` grants View Channels, Send Messages and Read Message History, the only permissions the bot needs.
+
+Users can also install the bot during Discord authorization.
+
+To find a server or channel ID, turn on **Developer Mode** in Discord (User Settings, Advanced), then right-click the server or channel and choose **Copy ID**.
+
+### Workflow service connections
+
+Set `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` from a GitHub OAuth app. Set `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_BOT_TOKEN` from the same Discord application. Register `/services/github/connections/callback` and `/services/discord/connections/callback` on your `BETTER_AUTH_URL` in the corresponding applications. [GitHub OAuth setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [Discord OAuth setup](https://docs.discord.com/developers/topics/oauth2)
+
+Set `SERVICE_CONNECTIONS_KEY` to the output of `openssl rand -base64 32`. Keep that key across server restarts because it protects saved service credentials. Restart NestJS after editing `server/.env`. [Workflow demo](./mvp.md#acceptance-demo)
 
 ---
 
@@ -120,8 +140,6 @@ From the repository root, once after cloning and again after each pull that chan
 ```bash
 bun install
 ```
-
-This installs the dependencies of every package of the workspace (`server`, `web`, `packages/*`) from `bun.lock`, so everyone gets exactly the same versions. Use only bun in this repository, never `npm`, `yarn` or `pnpm` (see [Package manager](./tools.md#package-manager)).
 
 ---
 
@@ -149,6 +167,19 @@ Run the last two again after each pull that changes `server/prisma/`. To write a
 
 Then use `bun run all`. When you only work on one side, start the database once with `bun run db:up`, then `bun run back` or `bun run front` in its own terminal.
 
+For local confirmation emails, run `docker compose up -d --wait mailpit`.
+
+### Services
+
+The services run inside the server: there is no separate process to start.
+
+| Service | What starts with the server                                                                                                    |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Discord | The bot connects to the Discord Gateway when `DISCORD_BOT_TOKEN` is set, reconnects on its own and stops with the server. |
+| GitHub  | Nothing: GitHub components call the REST API with the user's connection when a workflow runs.                                 |
+
+With a token, the server log shows `Discord bot connected as <bot name>`. With service connections configured, the workflow engine polls GitHub and listens for Discord messages inside NestJS.
+
 | Part       | Address                                                                             |
 | ---------- | ----------------------------------------------------------------------------------- |
 | Server     | <http://localhost:3000>                                                             |
@@ -156,8 +187,6 @@ Then use `bun run all`. When you only work on one side, start the database once 
 | Database   | `localhost:5432` (or your `POSTGRES_PORT`), user, password and database from `.env` |
 
 Stop the server and the web client with `Ctrl+C`, then the database with `bun run db:down`.
-
-The full delivery stack (`docker compose up --build` with the server, web and mobile images) comes later. _(planned)_ It will be described in [Tools](./tools.md#docker-compose) and here.
 
 ---
 
@@ -167,6 +196,7 @@ With the stack started:
 
 ```bash
 curl http://localhost:3000              # the server answers "Hello World!"
+                                        # the server log shows "Discord bot connected as …" if DISCORD_BOT_TOKEN is set
 docker compose ps                       # the db service is "healthy"
 bun run --filter server test            # server unit tests
 bun run --filter server test:e2e        # server end-to-end tests
@@ -174,20 +204,7 @@ bun run --filter server lint            # server linter
 bun run --filter web lint               # web client linter
 ```
 
-Open <http://localhost:5173> in a browser: the web client page shows. If all of this works, you are ready to [create your first branch](../methodology/git.md#workflow-at-a-glance).
-
----
-
-## Day to day
-
-```bash
-git switch dev && git pull        # start from an up-to-date dev
-bun install                       # if package.json or bun.lock changed
-bun run --filter server db:generate && bun run --filter server db:migrate   # if server/prisma/ changed
-git switch -c feat/<description>  # one branch per change
-bun run all                       # work, commit, push, open a merge request
-archive_branch <branch>           # once the merge request is merged
-```
+Open <http://localhost:5173> to check that the web client loads.
 
 ---
 
@@ -195,25 +212,15 @@ archive_branch <branch>           # once the merge request is merged
 
 | Symptom                                                                           | Cause and fix                                                                                                                           |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run db:up` fails with `port is already allocated`                            | Port 5432 is taken, often by a local PostgreSQL. Stop it, or set another `POSTGRES_PORT` in `.env`.                                     |
-| `bun run back` fails with `EADDRINUSE: address already in use :::3000`            | A server is already running, maybe in another terminal. Stop it, or start this one with `PORT=3001 bun run back`.                       |
+| `bun run db:up` fails with `port is already allocated`                            | Free port 5432 or update `POSTGRES_PORT` in `.env` and `DATABASE_URL` in `server/.env`. |
+| `bun run back` fails with `EADDRINUSE: address already in use :::3000`            | Free port 3000 or update `PORT` and `BETTER_AUTH_URL` in `server/.env`. |
 | `password authentication failed for user "area"`                                  | The database volume was created with other credentials. Put them back in `.env`, or reset it with `docker compose down -v` (data loss). |
 | The server stops at start with `Set PORT …` or `Set DATABASE_URL …`               | `server/.env` is missing or incomplete. Create it from `server/.env.example` ([step 4](#server-serverenv)).                             |
 | `Cannot find module …/generated/prisma/client.js` or `The table … does not exist` | The Prisma client or the migrations are missing. Run `db:generate` and `db:migrate` ([step 6](#6-start-the-stack)).                     |
 | `Cannot find module …` after a pull                                               | A dependency was added. Run `bun install` again.                                                                                        |
+| `Discord bot stopped (gateway close 4004)`                                        | The bot token is wrong or was reset. Copy a new one into `DISCORD_BOT_TOKEN` ([Discord bot](#discord-bot-discord_bot_token)).           |
+| `Discord bot stopped (gateway close 4014)`                                        | **Message Content Intent** is off. Turn it on in the developer portal, in **Bot**, and restart the server.                              |
+| A Discord run fails with `DISCORD_MISSING_PERMISSIONS` or `DISCORD_CHANNEL_NOT_FOUND` | The bot isn't on the server or can't see the channel. Add it again with the invitation link, or check the channel permissions.      |
 | `permission denied while trying to connect to the Docker daemon`                  | See [Dependencies troubleshooting](./dependencies.md#troubleshooting).                                                                  |
 
 More symptoms related to the tools themselves are in [Dependencies](./dependencies.md#troubleshooting).
-
----
-
-## Checklist
-
-- [ ] Every command of [step 1](#1-install-the-tools) prints a version.
-- [ ] The repository is cloned from `Sebb57/AREA`, and I am on `dev`.
-- [ ] `git config user.name` and `git config user.email` give my name and my GitHub email.
-- [ ] `type archive_branch` says it is a shell function.
-- [ ] `.env` and `server/.env` exist and are not tracked (`git status` doesn't show them).
-- [ ] `BETTER_AUTH_SECRET` is set in `server/.env`.
-- [ ] `bun run --filter server db:migrate` says the migrations are applied.
-- [ ] `bun run all` starts without error, and the server and web client answer.

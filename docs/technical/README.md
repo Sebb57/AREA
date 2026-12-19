@@ -22,7 +22,8 @@ New to the project? Follow [Setup](./setup.md): it takes you from an empty machi
 | Workflow model                                                   | Triggers, conditions, reactions, `{{ node.key }}` references, failure semantics  | To write                 |
 | [Persistence model](./architecture/Backend/persistence_model.md) | Proposed PostgreSQL tables, relationships, constraints and run history           | Planned                  |
 | [Back-end API routes](./architecture/Backend/backend_api.md)     | Initial NestJS API plan for accounts, services, connections, workflows and admin | Planned                  |
-| Additional requirements                                          | Selected features, and where each acceptance criterion can be observed           | To write                 |
+| [Minimum requirements](./minimum_requirements.md)                | Final delivery baseline, proposed eight-point selection and acceptance evidence  | Planned                  |
+| [MVP scope](./mvp.md)                                             | Workflow lifecycle, GitHub and Discord components, and the acceptance demo        | Planned                  |
 | Architecture decisions                                           | One record per decision in `decisions/`: alternatives, consequences, revisions   | To write                 |
 
 The pages marked _To write_ come next. Add each one to this folder and link it here when it exists.
