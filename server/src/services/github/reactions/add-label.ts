@@ -10,8 +10,7 @@ export interface GitHubReactionContext {
 
 export function parseIssueNumber(value: string) {
     const number = value.trim();
-    if (!/^[1-9]\d*$/.test(number))
-        return undefined;
+    if (!/^[1-9]\d*$/.test(number)) return undefined;
     const parsed = Number(number);
     return Number.isSafeInteger(parsed) ? parsed : undefined;
 }

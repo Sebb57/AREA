@@ -32,8 +32,7 @@ export interface GitHubRepository {
 
 export function parseRepository(repository: string) {
     const match = /^([\w.-]+)\/([\w.-]+)$/.exec(repository.trim());
-    if (!match)
-        return undefined;
+    if (!match) return undefined;
     return { owner: match[1], repo: match[2] } satisfies GitHubRepository;
 }
 

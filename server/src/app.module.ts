@@ -6,8 +6,8 @@ import { WorkflowsModule } from './workflows/workflows.module.js';
 import { RunsModule } from './runs/runs.module.js';
 
 @Module({
-  imports: [AuthModule, WorkflowsModule, RunsModule],
-  controllers: [AppController],
-  providers: [AppService],
+    imports: [AuthModule, WorkflowsModule, RunsModule],
+    controllers: [AppController],
+    providers: [AppService],
 })
 export class AppModule {}

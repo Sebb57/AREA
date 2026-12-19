@@ -55,8 +55,7 @@ export class DiscordRestClient {
                 );
             }
 
-            if (response.ok)
-                return (await response.json()) as T;
+            if (response.ok) return (await response.json()) as T;
 
             if (isRateLimited(response)) {
                 const retryAfter = retryAfterSeconds(response, this.now());
@@ -90,8 +89,8 @@ function retryAfterSeconds(response: Response, now: number) {
         retryAfter !== null
             ? Number(retryAfter)
             : reset !== null
-                ? Number(reset) - Math.floor(now / millisecondsPerSecond)
-                : Number.NaN;
+              ? Number(reset) - Math.floor(now / millisecondsPerSecond)
+              : Number.NaN;
     return Number.isFinite(seconds) ? Math.max(seconds, 0) : undefined;
 }
 

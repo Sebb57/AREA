@@ -10,12 +10,10 @@ export interface DiscordReactionContext {
 }
 
 export function truncateMessage(content: string) {
-    if (content.length <= maxMessageLength)
-        return content;
+    if (content.length <= maxMessageLength) return content;
     let end = maxMessageLength - 1;
     const code = content.charCodeAt(end - 1);
-    if (code >= 0xd800 && code <= 0xdbff)
-        end--;
+    if (code >= 0xd800 && code <= 0xdbff) end--;
     return `${content.slice(0, end)}…`;
 }
 

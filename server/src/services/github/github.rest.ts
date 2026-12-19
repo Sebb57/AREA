@@ -61,8 +61,7 @@ export class GitHubRestClient {
                 );
             }
 
-            if (response.ok)
-                return (await response.json()) as T;
+            if (response.ok) return (await response.json()) as T;
 
             if (isRateLimited(response)) {
                 const retryAfter = retryAfterSeconds(response, this.now());
@@ -86,8 +85,7 @@ export class GitHubRestClient {
 }
 
 function isRateLimited(response: Response) {
-    if (response.status === 429)
-        return true;
+    if (response.status === 429) return true;
     return (
         response.status === 403 &&
         (response.headers.has('retry-after') ||
@@ -102,8 +100,8 @@ function retryAfterSeconds(response: Response, now: number) {
         retryAfter !== null
             ? Number(retryAfter)
             : reset !== null
-                ? Number(reset) - Math.floor(now / millisecondsPerSecond)
-                : Number.NaN;
+              ? Number(reset) - Math.floor(now / millisecondsPerSecond)
+              : Number.NaN;
     return Number.isFinite(seconds) ? Math.max(seconds, 0) : undefined;
 }
 
