@@ -71,4 +71,6 @@ jobs:
         run: bun run test
 
       - name: E2E tests
+        env:
+          WORKFLOW_TEST_DATABASE_URL: postgresql://test:test@localhost:5432/area_test
         run: bun run test:e2e
