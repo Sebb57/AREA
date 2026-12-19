@@ -9,7 +9,7 @@ import {
     DiscordGateway,
     type DiscordMessageListener,
 } from '../src/services/discord/discord.gateway.js';
-import { WorkflowEngine } from '../src/workflows/workflow-engine.service.js';
+import type { WorkflowEngine } from '../src/workflows/workflow-engine.service.js';
 
 const databaseUrl = process.env.WORKFLOW_TEST_DATABASE_URL;
 const githubIssues: Record<string, unknown>[] = [];
@@ -135,6 +135,8 @@ describe.skipIf(!databaseUrl)(
             vi.stubGlobal('fetch', providerFetch);
             const { AppModule } = await import('../src/app.module.js');
             const authModule = await import('../src/auth/auth.js');
+            const { WorkflowEngine } =
+                await import('../src/workflows/workflow-engine.service.js');
             prisma = authModule.prisma;
             if (authModule.auth.options.emailVerification) {
                 authModule.auth.options.emailVerification.sendVerificationEmail =
