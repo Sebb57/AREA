@@ -8,3 +8,4 @@ server/src/generated/prisma/
 !.env.example
 *.log
 .DS_Store
+package-lock.json
