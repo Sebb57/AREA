@@ -10,6 +10,10 @@ bun run db:up
 bun run back
 ```
 
+Set `DISCORD_BOT_TOKEN` in `server/.env` to start the Discord bot with the
+server. The [Discord bot setup](docs/technical/setup.md#discord-bot-discord_bot_token)
+explains how to create the bot and add it to a test server.
+
 ### Test authentication
 
 Run the smoke test against the local backend with `SMTP_URL` pointing to Mailpit.

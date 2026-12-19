@@ -37,6 +37,12 @@ export class DiscordRestClient {
     }
 
     private async request<T>(method: string, path: string, body?: unknown) {
+        if (!this.botToken) {
+            throw new ComponentError(
+                'DISCORD_BOT_NOT_CONFIGURED',
+                'The Discord bot is not configured on this server',
+            );
+        }
         for (let attempt = 0; ; attempt++) {
             let response: Response;
             try {

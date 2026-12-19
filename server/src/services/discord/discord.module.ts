@@ -1,18 +1,22 @@
 import { Module } from '@nestjs/common';
+import { DiscordGateway } from './discord.gateway.js';
 import { DiscordRestClient } from './discord.rest.js';
+
+const botToken = () => process.env.DISCORD_BOT_TOKEN ?? '';
 
 @Module({
     providers: [
         {
             provide: DiscordRestClient,
-            useFactory: () => {
-                const token = process.env.DISCORD_BOT_TOKEN; // TODO: no bot yet, set the token once the Discord bot is created
-                if (!token)
-                    throw new Error('Set DISCORD_BOT_TOKEN to use Discord');
-                return new DiscordRestClient(token);
-            },
+            useFactory: () => new DiscordRestClient(botToken()),
+        },
+        {
+            provide: DiscordGateway,
+            useFactory: (rest: DiscordRestClient) =>
+                new DiscordGateway(botToken(), rest),
+            inject: [DiscordRestClient],
         },
     ],
-    exports: [DiscordRestClient],
+    exports: [DiscordRestClient, DiscordGateway],
 })
 export class DiscordModule {}

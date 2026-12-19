@@ -20,6 +20,7 @@ describe('AppController (e2e)', () => {
         vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
         vi.stubEnv('GOOGLE_CLIENT_ID', '');
         vi.stubEnv('GOOGLE_CLIENT_SECRET', '');
+        vi.stubEnv('DISCORD_BOT_TOKEN', '');
         const { AppModule } = await import('../src/app.module.js');
 
         const moduleFixture: TestingModule = await Test.createTestingModule({
