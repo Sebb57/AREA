@@ -5,9 +5,17 @@ import type { CatalogItem, StepKind } from "../types";
 export const DRAG_MIME = "application/area-step";
 
 const TABS: { kind: StepKind; label: string; full: string }[] = [
-  { kind: "trigger",   label: "Déclencheurs", full: "Un seul déclencheur par workflow." },
-  { kind: "reaction",  label: "Réactions",    full: "" },
-  { kind: "condition", label: "Logique",      full: "Une seule condition par workflow." },
+  {
+    kind: "trigger",
+    label: "Triggers",
+    full: "Only one trigger is allowed per workflow.",
+  },
+  { kind: "reaction", label: "Reactions", full: "" },
+  {
+    kind: "condition",
+    label: "Logic",
+    full: "Only one condition is allowed per workflow.",
+  },
 ];
 
 type LibraryProps = {
@@ -40,19 +48,19 @@ export function Library({ onAdd, disabledKinds }: LibraryProps) {
   }
 
   return (
-    <aside className="wf-panel wf-library" aria-label="Bibliothèque">
-      <h2 className="wf-panel__title">Bibliothèque</h2>
+    <aside className="wf-panel wf-library" aria-label="Library">
+      <h2 className="wf-panel__title">Library</h2>
 
       <input
         className="wf-input"
         type="search"
-        placeholder="Rechercher…"
-        aria-label="Rechercher un composant"
+        placeholder="Search…"
+        aria-label="Search a component"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
 
-      <div className="wf-tabs" role="tablist" aria-label="Catégorie">
+      <div className="wf-tabs" role="tablist" aria-label="Category">
         {TABS.map((t) => (
           <button
             key={t.kind}
@@ -81,21 +89,27 @@ export function Library({ onAdd, disabledKinds }: LibraryProps) {
                 disabled={disabled}
                 onDragStart={(e) => handleDragStart(e, item)}
                 onClick={() => onAdd(item)}
-                title="Glisser sur le canvas, ou cliquer pour ajouter"
+                title="Drag onto the canvas or click to add"
               >
-                <span className="wf-badge" style={{ background: s.bg, color: s.fg }} aria-hidden="true">
+                <span
+                  className="wf-badge"
+                  style={{ background: s.bg, color: s.fg }}
+                  aria-hidden="true"
+                >
                   {s.letter}
                 </span>
                 <span className="wf-item__text">
                   <span className="wf-item__label">{item.label}</span>
                   <span className="wf-item__service">{s.name}</span>
                 </span>
-                <span className="wf-item__grip" aria-hidden="true">⋮⋮</span>
+                <span className="wf-item__grip" aria-hidden="true">
+                  ⋮⋮
+                </span>
               </button>
             </li>
           );
         })}
-        {items.length === 0 && <li className="wf-hint">Aucun résultat.</li>}
+        {items.length === 0 && <li className="wf-hint">No results.</li>}
       </ul>
     </aside>
   );
