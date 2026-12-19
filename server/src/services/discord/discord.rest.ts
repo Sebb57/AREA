@@ -5,7 +5,13 @@ import {
     maxRetryAfterSeconds,
     millisecondsPerSecond,
 } from '../constants.js';
-import type { DiscordChannel, DiscordMessage } from './discord.types.js';
+import type {
+    DiscordChannel,
+    DiscordGuild,
+    DiscordMessage,
+    DiscordRole,
+    DiscordUser,
+} from './discord.types.js';
 
 const apiBase = 'https://discord.com/api/v10';
 
@@ -36,8 +42,51 @@ export class DiscordRestClient {
         );
     }
 
-    private async request<T>(method: string, path: string, body?: unknown) {
-        if (!this.botToken) {
+    getUser(token?: string) {
+        return this.request<DiscordUser>('GET', '/users/@me', undefined, token);
+    }
+
+    listUserGuilds(token?: string, after?: string) {
+        const query = new URLSearchParams({
+            limit: '200',
+            ...(after && { after }),
+        });
+        return this.request<DiscordGuild[]>(
+            'GET',
+            `/users/@me/guilds?${query}`,
+            undefined,
+            token,
+        );
+    }
+
+    listGuildChannels(guildId: string) {
+        return this.request<DiscordChannel[]>(
+            'GET',
+            `/guilds/${encodeURIComponent(guildId)}/channels`,
+        );
+    }
+
+    getGuildRoles(guildId: string) {
+        return this.request<DiscordRole[]>(
+            'GET',
+            `/guilds/${encodeURIComponent(guildId)}/roles`,
+        );
+    }
+
+    getGuildMember(guildId: string, userId: string) {
+        return this.request<{ roles: string[] }>(
+            'GET',
+            `/guilds/${encodeURIComponent(guildId)}/members/${encodeURIComponent(userId)}`,
+        );
+    }
+
+    private async request<T>(
+        method: string,
+        path: string,
+        body?: unknown,
+        userToken?: string,
+    ) {
+        if (!userToken && !this.botToken) {
             throw new ComponentError(
                 'DISCORD_BOT_NOT_CONFIGURED',
                 'The Discord bot is not configured on this server',
@@ -49,10 +98,13 @@ export class DiscordRestClient {
                 response = await this.fetchFn(`${apiBase}${path}`, {
                     method,
                     headers: {
-                        Authorization: `Bot ${this.botToken}`,
+                        Authorization: userToken
+                            ? `Bearer ${userToken}`
+                            : `Bot ${this.botToken}`,
                         ...(body !== undefined && jsonContentType),
                     },
                     body: body === undefined ? undefined : JSON.stringify(body),
+                    signal: AbortSignal.timeout(8_000),
                 });
             } catch {
                 throw new ComponentError(
@@ -79,6 +131,12 @@ export class DiscordRestClient {
                 );
             }
 
+            if (response.status === 401 && userToken) {
+                throw new ComponentError(
+                    'DISCORD_TOKEN_REJECTED',
+                    'The Discord connection was revoked or expired',
+                );
+            }
             throw errorForStatus(response.status);
         }
     }

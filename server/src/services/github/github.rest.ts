@@ -5,11 +5,28 @@ import {
     maxRetryAfterSeconds,
     millisecondsPerSecond,
 } from '../constants.js';
-import type { GitHubLabel, GitHubRepository } from './github.types.js';
+import type {
+    GitHubIssue,
+    GitHubLabel,
+    GitHubRepository,
+    GitHubUser,
+} from './github.types.js';
 
 const apiBase = 'https://api.github.com';
 
 type Fetch = typeof fetch;
+
+interface RepositoryInfo {
+    full_name: string;
+    has_issues?: boolean;
+    permissions?: {
+        pull?: boolean;
+        push?: boolean;
+        triage?: boolean;
+        admin?: boolean;
+        maintain?: boolean;
+    };
+}
 
 export class GitHubRestClient {
     constructor(
@@ -25,13 +42,58 @@ export class GitHubRestClient {
         issueNumber: number,
         labels: string[],
     ) {
-        const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+        const path = this.repositoryPath({ owner, repo });
         return this.request<GitHubLabel[]>(
             accessToken,
             'POST',
             `${path}/issues/${issueNumber}/labels`,
             { labels },
         );
+    }
+
+    getUser(token: string) {
+        return this.request<GitHubUser>(token, 'GET', '/user');
+    }
+
+    listRepositories(token: string, page: number, pageSize: number) {
+        return this.request<RepositoryInfo[]>(
+            token,
+            'GET',
+            `/user/repos?per_page=${pageSize}&page=${page}`,
+        );
+    }
+
+    getRepository(token: string, repository: GitHubRepository) {
+        return this.request<RepositoryInfo>(
+            token,
+            'GET',
+            this.repositoryPath(repository),
+        );
+    }
+
+    listIssues(
+        token: string,
+        repository: GitHubRepository,
+        since: string,
+        page: number,
+    ) {
+        const query = new URLSearchParams({
+            state: 'all',
+            sort: 'created',
+            direction: 'desc',
+            since,
+            per_page: '100',
+            page: String(page),
+        });
+        return this.request<GitHubIssue[]>(
+            token,
+            'GET',
+            `${this.repositoryPath(repository)}/issues?${query}`,
+        );
+    }
+
+    private repositoryPath({ owner, repo }: GitHubRepository) {
+        return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
     }
 
     private async request<T>(
@@ -53,6 +115,7 @@ export class GitHubRestClient {
                         ...(body !== undefined && jsonContentType),
                     },
                     body: body === undefined ? undefined : JSON.stringify(body),
+                    signal: AbortSignal.timeout(8_000),
                 });
             } catch {
                 throw new ComponentError(

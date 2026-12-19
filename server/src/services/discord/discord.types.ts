@@ -21,6 +21,26 @@ export interface DiscordChannel {
     type: number;
     name?: string | null;
     guild_id?: string;
+    permission_overwrites?: DiscordOverwrite[];
+}
+
+export interface DiscordOverwrite {
+    id: string;
+    type: number;
+    allow: string;
+    deny: string;
+}
+
+export interface DiscordGuild {
+    id: string;
+    name: string;
+    owner?: boolean;
+    permissions?: string;
+}
+
+export interface DiscordRole {
+    id: string;
+    permissions: string;
 }
 
 export interface DiscordMessageEvent {
