@@ -36,6 +36,19 @@ export class GitHubRestClient {
         private readonly now = () => Date.now(),
     ) {}
 
+    createIssue(
+        accessToken: string,
+        repository: GitHubRepository,
+        issue: { title: string; body?: string; labels?: string[] },
+    ) {
+        return this.request<Pick<GitHubIssue, 'number' | 'html_url'>>(
+            accessToken,
+            'POST',
+            `${this.repositoryPath(repository)}/issues`,
+            issue,
+        );
+    }
+
     addLabels(
         accessToken: string,
         { owner, repo }: GitHubRepository,
