@@ -61,8 +61,13 @@ export class WorkflowsService {
     async create(userId: string, body: unknown) {
         const input = record(body);
         const name = this.validateName(input?.name);
-        const graph = validateGraph(input?.graph);
-        await this.validateTargets(userId, graph, false);
+        let graph: WorkflowGraph | { version: number; steps: never[] };
+        if (input?.graph === undefined) {
+            graph = { version: 1, steps: [] };
+        } else {
+            graph = validateGraph(input.graph);
+            await this.validateTargets(userId, graph, false);
+        }
         const workflow = await prisma.workflow.create({
             data: { userId, name, graph },
             select: workflowDetailFields,
